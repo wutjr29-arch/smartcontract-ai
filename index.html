@@ -1,0 +1,2064 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบบริหารจัดการและตรวจสอบสัญญาอัจฉริยะ (SmartContract AI)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Sarabun', 'Noto Sans Thai', 'Inter', system-ui, -apple-system, sans-serif; }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .fade-in { animation: fadeIn 0.22s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-[#f4f6f9] text-slate-800 antialiased selection:bg-amber-100 selection:text-slate-900">
+
+  <!-- ========================================================= -->
+  <!-- MODE 1: OFFICIAL GOVERNMENT / SECURE PORTAL LANDING PAGE  -->
+  <!-- ========================================================= -->
+  <div id="landing-shell" class="min-h-screen flex flex-col">
+    <!-- Top Official Security & Compliance Bar -->
+    <div class="bg-[#08172c] text-slate-200 text-xs py-2 px-4 sm:px-6 border-b border-slate-800">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span>การเชื่อมต่อปลอดภัย (TLS 1.3 Encrypted)</span>
+          </span>
+          <span class="hidden md:inline text-slate-600">|</span>
+          <span class="hidden md:inline text-slate-300">ระบบสารสนเทศกลางเพื่อการบริหารสัญญาและการกำกับดูแลความเสี่ยง</span>
+        </div>
+        <div class="hidden sm:flex items-center gap-4 text-slate-300">
+          <span class="inline-flex items-center gap-1"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-amber-400"></i> มาตรฐาน PDPA &amp; ISO/IEC 27001</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Sticky Navbar -->
+    <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-18 py-3 flex items-center justify-between gap-4">
+        <a href="#hero" class="flex items-center gap-2.5 shrink-0">
+          <div class="w-10 h-10 rounded-xl bg-[#0c2340] border-2 border-amber-500/80 flex items-center justify-center text-amber-400 shadow-sm shrink-0">
+            <i data-lucide="landmark" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-[#0c2340] text-base sm:text-lg leading-tight tracking-tight whitespace-nowrap">SmartContract AI</div>
+            <div class="text-[11px] text-slate-500 font-medium hidden xl:block whitespace-nowrap">ระบบบริหารจัดการและคัดกรองความเสี่ยงสัญญา</div>
+          </div>
+        </a>
+
+        <nav class="hidden lg:flex items-center gap-4 xl:gap-7 text-xs xl:text-sm font-semibold text-slate-700 whitespace-nowrap">
+          <a href="#hero" class="hover:text-[#0c2340] transition-colors whitespace-nowrap">หน้าหลัก</a>
+          <a href="#security" class="hover:text-[#0c2340] transition-colors whitespace-nowrap">มาตรฐานความปลอดภัย</a>
+          <a href="#features" class="hover:text-[#0c2340] transition-colors whitespace-nowrap">ระบบงาน 6 ด้าน</a>
+          <a href="#workflow" class="hover:text-[#0c2340] transition-colors whitespace-nowrap">ขั้นตอนปฏิบัติงาน</a>
+        </nav>
+
+        <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
+          <button type="button" onclick="enterWorkspace('extractor')" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 hover:border-[#0c2340] hover:bg-slate-50 text-xs font-bold text-[#0c2340] transition-colors whitespace-nowrap">
+            <i data-lucide="file-scan" class="w-4 h-4 text-amber-600 shrink-0"></i>
+            <span>นำเข้าเอกสารสัญญา</span>
+          </button>
+          <button type="button" onclick="openAuthModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-bold text-slate-800 shadow-sm transition-colors whitespace-nowrap">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.37 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.37 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>เข้าสู่ระบบด้วย Google</span>
+          </button>
+        </div>
+      </div>
+      <!-- Official Gold Accent Trim -->
+      <div class="h-1 w-full bg-gradient-to-r from-amber-700 via-amber-400 to-amber-700"></div>
+    </header>
+
+    <!-- Hero Section -->
+    <section id="hero" class="relative overflow-hidden bg-[#0c2340] text-white py-14 sm:py-20 px-4 sm:px-6">
+      <div class="absolute inset-0 opacity-10 pointer-events-none" style="background-image: linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px); background-size: 40px 40px;"></div>
+      <div class="max-w-7xl mx-auto relative grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        <div class="lg:col-span-7 space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-bold">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>ศูนย์บริหารจัดการสัญญาและนิติกรรมอิเล็กทรอนิกส์</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl lg:text-[38px] font-extrabold tracking-tight leading-[1.38]">
+            ระบบตรวจสอบ จัดเก็บ และคัดกรองความเสี่ยงสัญญา <span class="text-amber-400 whitespace-nowrap">โปร่งใส ตรวจสอบได้</span>
+          </h1>
+          <p class="text-sm sm:text-base text-slate-200 leading-relaxed max-w-2xl">
+            ยกระดับการกำกับดูแลนิติกรรมสัญญาด้วยปัญญาประดิษฐ์ (AI) ครอบคลุมตั้งแต่การดึงข้อมูลและแปลงไฟล์เอกสารอัตโนมัติ คัดกรองข้อกำหนดที่อาจก่อให้เกิดความเสี่ยง แจ้งเตือนกำหนดการสำคัญล่วงหน้า ไปจนถึงคลังจัดเก็บและสืบค้นกลางที่มีความปลอดภัยสูง
+          </p>
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <button type="button" onclick="enterWorkspace('dashboard')" class="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#0c2340] text-sm font-extrabold shadow-lg transition-all">
+              <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+              <span>เปิดแดชบอร์ดผู้บริหาร</span>
+            </button>
+            <button type="button" onclick="enterWorkspace('extractor')" class="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-white/10 hover:bg-white/20 border border-white/25 text-white text-sm font-semibold transition-all">
+              <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+              <span>อัปโหลดไฟล์เพื่อตรวจคัดกรอง</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-3 gap-4 pt-5 border-t border-white/15 max-w-lg">
+            <div>
+              <div class="text-xl sm:text-2xl font-extrabold text-amber-400">6 ระบบ</div>
+              <div class="text-[11px] text-slate-300">มาตรฐานงานสัญญาครบวงจร</div>
+            </div>
+            <div>
+              <div class="text-xl sm:text-2xl font-extrabold text-emerald-400">100%</div>
+              <div class="text-[11px] text-slate-300">ตรวจสอบย้อนหลังได้ (Audit)</div>
+            </div>
+            <div>
+              <div class="text-xl sm:text-2xl font-extrabold text-white">PDPA</div>
+              <div class="text-[11px] text-slate-300">คุ้มครองข้อมูลส่วนบุคคล</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Official Status & Security Preview Card -->
+        <div class="lg:col-span-5">
+          <div class="bg-white text-slate-800 rounded-xl shadow-2xl border-t-4 border-amber-500 p-5 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div class="flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-4 h-4 text-[#0c2340]"></i>
+                <span class="text-xs font-extrabold text-[#0c2340]">สถานะการกำกับดูแลสัญญาล่าสุด</span>
+              </div>
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> ระบบปกติ
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-semibold text-slate-500">สัญญาในทะเบียนกลาง</div>
+                <div id="hero-kpi-total" class="text-lg font-extrabold text-[#0c2340] mt-0.5">0 ฉบับ</div>
+              </div>
+              <div class="p-3 rounded-lg bg-rose-50 border border-rose-200">
+                <div class="text-[11px] font-semibold text-rose-700">รอตรวจแก้ความเสี่ยง</div>
+                <div id="hero-kpi-risk" class="text-lg font-extrabold text-rose-700 mt-0.5">0 ฉบับ</div>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div id="hero-alert-title" class="text-xs font-bold text-slate-900 truncate">ยังไม่มีรายการแจ้งเตือนเร่งด่วน</div>
+                <div id="hero-alert-sub" class="text-[11px] text-slate-600 mt-0.5 truncate">นำเข้าเอกสารสัญญาเพื่อเริ่มคัดกรองและติดตามวันครบกำหนด</div>
+              </div>
+              <button type="button" onclick="enterWorkspace('alerts')" class="shrink-0 px-3 py-1.5 rounded-md bg-[#0c2340] hover:bg-[#13325b] text-white text-[11px] font-bold">ตรวจสอบ</button>
+            </div>
+            <button type="button" onclick="enterWorkspace('risk')" class="w-full py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[#0c2340] text-xs font-bold transition-colors">
+              เปิดดูรายงานคัดกรองความเสี่ยงด้วย AI &rarr;
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security & Governance Strip -->
+    <section id="security" class="bg-white border-b border-slate-200 py-8 px-4 sm:px-6">
+      <div class="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+          <div class="w-9 h-9 rounded-lg bg-[#0c2340] text-amber-400 flex items-center justify-center shrink-0"><i data-lucide="lock-keyhole" class="w-4 h-4"></i></div>
+          <div>
+            <div class="text-xs font-extrabold text-[#0c2340]">การเข้ารหัสข้อมูลมาตรฐานสากล</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">ปกป้องเอกสารและข้อมูลคู่สัญญาด้วย AES-256 และ TLS 1.3</div>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+          <div class="w-9 h-9 rounded-lg bg-[#0c2340] text-emerald-400 flex items-center justify-center shrink-0"><i data-lucide="file-check-2" class="w-4 h-4"></i></div>
+          <div>
+            <div class="text-xs font-extrabold text-[#0c2340]">สอดคล้องตาม พ.ร.บ. PDPA</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">คัดกรองข้อมูลส่วนบุคคลและจำกัดสิทธิ์การเข้าถึงตามบทบาท</div>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+          <div class="w-9 h-9 rounded-lg bg-[#0c2340] text-blue-300 flex items-center justify-center shrink-0"><i data-lucide="history" class="w-4 h-4"></i></div>
+          <div>
+            <div class="text-xs font-extrabold text-[#0c2340]">ตรวจสอบย้อนหลังได้ (Audit Trail)</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">บันทึกสถานะการตรวจแก้ข้อสัญญาและการรับทราบแจ้งเตือน</div>
+          </div>
+        </div>
+        <div class="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200/80">
+          <div class="w-9 h-9 rounded-lg bg-[#0c2340] text-amber-400 flex items-center justify-center shrink-0"><i data-lucide="scale" class="w-4 h-4"></i></div>
+          <div>
+            <div class="text-xs font-extrabold text-[#0c2340]">ผู้ช่วยกลั่นกรองทางกฎหมาย</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">ช่วยเจ้าหน้าที่ตรวจจับข้อกำหนดเสียเปรียบก่อนลงนามจริง</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 Core Systems Section -->
+    <section id="features" class="py-14 sm:py-16 px-4 sm:px-6 bg-[#f4f6f9]">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center max-w-2xl mx-auto mb-10">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-700 bg-amber-100 px-3 py-1 rounded-full">ระบบบริการหลัก 6 ด้าน</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-[#0c2340] mt-3">โครงสร้างระบบบริหารจัดการสัญญาครบวงจร</h2>
+          <p class="text-sm text-slate-600 mt-2">เลือกเข้าใช้งานแต่ละระบบได้โดยตรงจากรายการด้านล่าง</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div onclick="enterWorkspace('extractor')" class="group bg-white rounded-xl border border-slate-200 border-t-4 border-t-[#0c2340] p-6 shadow-sm hover:shadow-md hover:border-t-amber-500 cursor-pointer transition-all">
+            <div class="w-11 h-11 rounded-lg bg-slate-100 text-[#0c2340] flex items-center justify-center mb-4 group-hover:bg-[#0c2340] group-hover:text-amber-400 transition-colors">
+              <i data-lucide="file-scan" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-[#0c2340]">1. ระบบดึงข้อมูลและแปลงไฟล์สัญญาอัตโนมัติ</h3>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">นำเข้าไฟล์ PDF, DOCX หรือเอกสารสแกนเพื่อแยกชื่อคู่สัญญา มูลค่า วันที่ และแปลงเป็นรูปแบบ JSON, CSV หรือ Markdown</p>
+            <div class="mt-4 text-xs font-bold text-[#0c2340] group-hover:text-amber-700 inline-flex items-center gap-1">เข้าใช้งานระบบ <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></div>
+          </div>
+
+          <div onclick="enterWorkspace('risk')" class="group bg-white rounded-xl border border-slate-200 border-t-4 border-t-[#0c2340] p-6 shadow-sm hover:shadow-md hover:border-t-amber-500 cursor-pointer transition-all">
+            <div class="w-11 h-11 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center mb-4 group-hover:bg-[#0c2340] group-hover:text-amber-400 transition-colors">
+              <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-[#0c2340]">2. ระบบคัดกรองและวิเคราะห์ความเสี่ยงด้วย AI</h3>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">ประเมิน Risk Score รายฉบับ ชี้เป้าข้อกำหนดที่เสียเปรียบหรือขัดต่อระเบียบ พร้อมเสนอถ้อยคำแก้ไขที่เหมาะสม</p>
+            <div class="mt-4 text-xs font-bold text-[#0c2340] group-hover:text-amber-700 inline-flex items-center gap-1">เข้าใช้งานระบบ <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></div>
+          </div>
+
+          <div onclick="enterWorkspace('alerts')" class="group bg-white rounded-xl border border-slate-200 border-t-4 border-t-[#0c2340] p-6 shadow-sm hover:shadow-md hover:border-t-amber-500 cursor-pointer transition-all">
+            <div class="w-11 h-11 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center mb-4 group-hover:bg-[#0c2340] group-hover:text-amber-400 transition-colors">
+              <i data-lucide="bell-ring" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-[#0c2340]">3. ระบบแจ้งเตือนวันสำคัญอัตโนมัติ</h3>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">แจ้งเตือนล่วงหน้า 30/60/90 วันก่อนครบกำหนดสัญญาหรือรอบแจ้งยกเลิก ผ่าน Email, LINE และปฏิทินหน่วยงาน</p>
+            <div class="mt-4 text-xs font-bold text-[#0c2340] group-hover:text-amber-700 inline-flex items-center gap-1">เข้าใช้งานระบบ <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></div>
+          </div>
+
+          <div onclick="enterWorkspace('repository')" class="group bg-white rounded-xl border border-slate-200 border-t-4 border-t-[#0c2340] p-6 shadow-sm hover:shadow-md hover:border-t-amber-500 cursor-pointer transition-all">
+            <div class="w-11 h-11 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center mb-4 group-hover:bg-[#0c2340] group-hover:text-amber-400 transition-colors">
+              <i data-lucide="folder-archive" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-[#0c2340]">4. คลังจัดเก็บเอกสารทะเบียนกลาง</h3>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">จัดเก็บเอกสารสัญญาเป็นหมวดหมู่ตามประเภทงานและสถานะ พร้อมเรียกดูรายละเอียดสรุปได้อย่างเป็นระบบ</p>
+            <div class="mt-4 text-xs font-bold text-[#0c2340] group-hover:text-amber-700 inline-flex items-center gap-1">เข้าใช้งานระบบ <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></div>
+          </div>
+
+          <div onclick="enterWorkspace('search')" class="group bg-white rounded-xl border border-slate-200 border-t-4 border-t-[#0c2340] p-6 shadow-sm hover:shadow-md hover:border-t-amber-500 cursor-pointer transition-all">
+            <div class="w-11 h-11 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center mb-4 group-hover:bg-[#0c2340] group-hover:text-amber-400 transition-colors">
+              <i data-lucide="search" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-[#0c2340]">5. ระบบสืบค้นข้อมูลสัญญา</h3>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">สืบค้นจากเลขที่สัญญา ชื่อคู่สัญญา ประเภทงาน หรือคำสำคัญในเงื่อนไขสัญญาได้รวดเร็วและแม่นยำ</p>
+            <div class="mt-4 text-xs font-bold text-[#0c2340] group-hover:text-amber-700 inline-flex items-center gap-1">เข้าใช้งานระบบ <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></div>
+          </div>
+
+          <div onclick="enterWorkspace('dashboard')" class="group bg-white rounded-xl border border-slate-200 border-t-4 border-t-[#0c2340] p-6 shadow-sm hover:shadow-md hover:border-t-amber-500 cursor-pointer transition-all">
+            <div class="w-11 h-11 rounded-lg bg-slate-100 text-[#0c2340] flex items-center justify-center mb-4 group-hover:bg-[#0c2340] group-hover:text-amber-400 transition-colors">
+              <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-[#0c2340]">6. แดชบอร์ดสรุปภาพรวมผู้บริหาร</h3>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">แสดงสถิติจำนวนสัญญา มูลค่ารวม กราฟแยกตามหมวดหมู่ สัดส่วนความเสี่ยง และกำหนดการเร่งด่วน</p>
+            <div class="mt-4 text-xs font-bold text-[#0c2340] group-hover:text-amber-700 inline-flex items-center gap-1">เข้าใช้งานระบบ <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Workflow Section -->
+    <section id="workflow" class="py-14 px-4 sm:px-6 bg-white border-t border-slate-200">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center max-w-2xl mx-auto mb-10">
+          <h2 class="text-2xl font-extrabold text-[#0c2340]">ขั้นตอนการปฏิบัติงานมาตรฐาน 3 ขั้นตอน</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="p-6 rounded-xl border border-slate-200 bg-slate-50">
+            <div class="w-9 h-9 rounded-lg bg-[#0c2340] text-amber-400 font-extrabold flex items-center justify-center mb-3">1</div>
+            <h3 class="text-sm font-extrabold text-[#0c2340]">นำเข้าและแปลงโครงสร้างข้อมูล</h3>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">อัปโหลดไฟล์สัญญาเพื่อดึงสาระสำคัญและตรวจสอบความถูกต้องของข้อมูลก่อนลงทะเบียน</p>
+          </div>
+          <div class="p-6 rounded-xl border border-slate-200 bg-slate-50">
+            <div class="w-9 h-9 rounded-lg bg-[#0c2340] text-amber-400 font-extrabold flex items-center justify-center mb-3">2</div>
+            <h3 class="text-sm font-extrabold text-[#0c2340]">คัดกรองความเสี่ยงโดยผู้ช่วย AI</h3>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">ตรวจสอบข้อกำหนดที่มีความเสี่ยงสูงและบันทึกผลการพิจารณาก่อนเสนอผู้มีอำนาจลงนาม</p>
+          </div>
+          <div class="p-6 rounded-xl border border-slate-200 bg-slate-50">
+            <div class="w-9 h-9 rounded-lg bg-[#0c2340] text-amber-400 font-extrabold flex items-center justify-center mb-3">3</div>
+            <h3 class="text-sm font-extrabold text-[#0c2340]">จัดเก็บในคลังกลางและติดตามผล</h3>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">สืบค้นเอกสารได้ตลอดเวลาพร้อมระบบแจ้งเตือนวันครบกำหนดสัญญาอัตโนมัติ</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Official Footer -->
+    <footer class="bg-[#08172c] text-slate-300 py-10 px-4 sm:px-6 text-xs border-t-4 border-amber-500">
+      <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 pb-8 border-b border-slate-800">
+        <div class="md:col-span-2 space-y-2">
+          <div class="text-white font-extrabold text-sm flex items-center gap-2">
+            <i data-lucide="landmark" class="w-4 h-4 text-amber-400"></i>
+            <span>SmartContract AI</span>
+          </div>
+          <p class="text-slate-400 leading-relaxed max-w-md">ระบบบริหารจัดการและคัดกรองความเสี่ยงสัญญาอิเล็กทรอนิกส์ เพื่อสนับสนุนการทำงานที่โปร่งใส รวดเร็ว และปลอดภัยตามมาตรฐานภาครัฐ</p>
+        </div>
+        <div class="space-y-2">
+          <div class="text-amber-400 font-bold">ระบบงานหลัก</div>
+          <ul class="space-y-1.5">
+            <li><button type="button" onclick="enterWorkspace('extractor')" class="hover:text-white">ดึงข้อมูลและแปลงไฟล์</button></li>
+            <li><button type="button" onclick="enterWorkspace('risk')" class="hover:text-white">คัดกรองความเสี่ยง AI</button></li>
+            <li><button type="button" onclick="enterWorkspace('alerts')" class="hover:text-white">แจ้งเตือนวันสำคัญ</button></li>
+          </ul>
+        </div>
+        <div class="space-y-2">
+          <div class="text-amber-400 font-bold">ทะเบียนและรายงาน</div>
+          <ul class="space-y-1.5">
+            <li><button type="button" onclick="enterWorkspace('repository')" class="hover:text-white">คลังจัดเก็บเอกสาร</button></li>
+            <li><button type="button" onclick="enterWorkspace('search')" class="hover:text-white">สืบค้นข้อมูลสัญญา</button></li>
+            <li><button type="button" onclick="enterWorkspace('dashboard')" class="hover:text-white">แดชบอร์ดสรุปภาพรวม</button></li>
+          </ul>
+        </div>
+      </div>
+      <div class="max-w-7xl mx-auto pt-6 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <span>© 2026 SmartContract AI • ระบบบริหารจัดการสัญญาอิเล็กทรอนิกส์</span>
+        <span>นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) | มาตรฐานความปลอดภัยสารสนเทศ</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODE 2: INTERACTIVE 6-SYSTEM WORKSPACE                    -->
+  <!-- ========================================================= -->
+  <div id="workspace-shell" class="hidden min-h-screen flex-col lg:flex-row bg-[#f4f6f9]">
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden" onclick="toggleSidebar(false)"></div>
+
+    <!-- Official Navy Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-[#0c2340] text-slate-200 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0 border-r border-slate-800">
+      <div class="px-5 py-5 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-[#13325b] border border-amber-400/70 flex items-center justify-center text-amber-400">
+            <i data-lucide="landmark" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-white tracking-tight leading-tight">SmartContract AI</div>
+            <div class="text-[11px] text-amber-300/90">Secure CLM &amp; AI Risk</div>
+          </div>
+        </div>
+        <button type="button" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" onclick="toggleSidebar(false)" aria-label="ปิดเมนู">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 scrollbar-thin" id="nav-menu">
+        <button type="button" onclick="exitToLanding()" class="w-full flex items-center gap-3 px-3 py-2 mb-3 rounded-lg text-xs font-bold text-amber-300 bg-[#08172c] hover:bg-slate-800 border border-amber-500/30 transition-colors">
+          <i data-lucide="arrow-left" class="w-4 h-4 shrink-0"></i>
+          <span>กลับหน้าหลักพอร์ทัล</span>
+        </button>
+
+        <div class="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">ภาพรวมและวิเคราะห์</div>
+        <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i>
+          <span>แดชบอร์ดสรุปภาพรวม</span>
+        </button>
+        <button type="button" data-tab="extractor" onclick="switchTab('extractor')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="file-scan" class="w-4 h-4 shrink-0"></i>
+          <span>ดึงข้อมูลและแปลงไฟล์</span>
+        </button>
+        <button type="button" data-tab="risk" onclick="switchTab('risk')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="brain-circuit" class="w-4 h-4 shrink-0"></i>
+          <span>คัดกรองความเสี่ยง AI</span>
+          <span id="nav-risk-badge" class="ml-auto text-[11px] px-2 py-0.5 rounded-full bg-rose-500/25 text-rose-200 font-bold">0</span>
+        </button>
+
+        <div class="px-3 pt-4 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">ทะเบียนและติดตาม</div>
+        <button type="button" data-tab="alerts" onclick="switchTab('alerts')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="bell-ring" class="w-4 h-4 shrink-0"></i>
+          <span>แจ้งเตือนวันสำคัญ</span>
+          <span id="nav-alert-badge" class="ml-auto text-[11px] px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 font-bold">0</span>
+        </button>
+        <button type="button" data-tab="repository" onclick="switchTab('repository')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="folder-archive" class="w-4 h-4 shrink-0"></i>
+          <span>คลังจัดเก็บเอกสาร</span>
+        </button>
+        <button type="button" data-tab="search" onclick="switchTab('search')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i data-lucide="search" class="w-4 h-4 shrink-0"></i>
+          <span>สืบค้นข้อมูลสัญญา</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-slate-800 space-y-3">
+        <div class="flex items-center justify-between gap-2 bg-[#08172c] border border-slate-700/70 rounded-xl p-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="user-avatar" class="w-8 h-8 rounded-full bg-amber-500 text-[#0c2340] font-extrabold text-xs flex items-center justify-center shrink-0">U</div>
+            <div class="min-w-0">
+              <div id="user-display-name" class="text-xs font-bold text-white truncate">ผู้ใช้งาน</div>
+              <div id="user-display-email" class="text-[10px] text-slate-400 truncate">demo@smartcontract.ai</div>
+            </div>
+          </div>
+          <button type="button" onclick="signOutUser()" title="ออกจากระบบ" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors shrink-0">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div class="bg-[#08172c] border border-slate-700/70 rounded-xl p-3.5">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="text-slate-300 font-semibold">คลังเอกสารเข้ารหัส</span>
+            <span id="storage-usage-text" class="text-amber-400 font-bold">0%</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
+            <div id="storage-usage-bar" class="h-full bg-amber-500 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+          <div class="text-[11px] text-emerald-400 mt-2 flex items-center gap-1">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            <span>TLS 1.3 &amp; PDPA Active</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="sticky top-0 z-20 bg-white border-b-2 border-amber-500/70 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100" onclick="toggleSidebar(true)" aria-label="เปิดเมนู">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h1 id="page-title" class="text-base sm:text-lg font-extrabold text-[#0c2340] truncate">แดชบอร์ดสรุปภาพรวม</h1>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate hidden sm:block">ติดตามสถานะสัญญา มูลค่ารวม ความเสี่ยง และกำหนดการสำคัญแบบเรียลไทม์</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <form onsubmit="handleQuickSearch(event)" class="hidden md:flex items-center relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none"></i>
+            <input id="global-search-input" type="text" placeholder="ค้นหาสัญญา คู่สัญญา หรือเงื่อนไข..." class="pl-9 pr-3 py-1.5 w-60 lg:w-72 text-sm bg-slate-100 border border-slate-200 focus:bg-white focus:border-[#0c2340] rounded-lg outline-none transition-all" />
+          </form>
+          <button type="button" onclick="switchTab('alerts')" class="relative p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors" title="การแจ้งเตือนวันสำคัญ">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="header-alert-dot" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-600"></span>
+          </button>
+          <button type="button" onclick="switchTab('extractor')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0c2340] hover:bg-[#13325b] text-white text-xs sm:text-sm font-bold shadow-sm transition-colors">
+            <i data-lucide="plus" class="w-4 h-4 text-amber-400"></i>
+            <span class="hidden sm:inline">นำเข้าสัญญาใหม่</span>
+            <span class="sm:hidden">เพิ่มสัญญา</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+
+        <!-- 1. DASHBOARD VIEW -->
+        <section id="view-dashboard" class="tab-view space-y-6 fade-in">
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 border-l-4 border-l-[#0c2340] p-5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-500">สัญญาทั้งหมดในทะเบียน</span>
+                <div class="w-9 h-9 rounded-lg bg-slate-100 text-[#0c2340] flex items-center justify-center"><i data-lucide="files" class="w-4 h-4"></i></div>
+              </div>
+              <div id="kpi-total-contracts" class="text-2xl font-extrabold text-[#0c2340] mt-2">0</div>
+              <div id="kpi-active-sub" class="text-xs text-emerald-700 font-semibold mt-1">กำลังมีผลบังคับใช้ 0 ฉบับ</div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 border-l-4 border-l-emerald-600 p-5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-500">มูลค่าสัญญารวม</span>
+                <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center"><i data-lucide="banknote" class="w-4 h-4"></i></div>
+              </div>
+              <div id="kpi-total-value" class="text-2xl font-extrabold text-slate-900 mt-2">฿0</div>
+              <div class="text-xs text-slate-500 mt-1">คำนวณจากสัญญาที่ยังไม่หมดอายุ</div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 border-l-4 border-l-rose-600 p-5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-500">ความเสี่ยงสูง (AI ตรวจพบ)</span>
+                <div class="w-9 h-9 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center"><i data-lucide="shield-alert" class="w-4 h-4"></i></div>
+              </div>
+              <div id="kpi-high-risk" class="text-2xl font-extrabold text-rose-700 mt-2">0</div>
+              <div class="text-xs text-slate-500 mt-1"><button type="button" onclick="switchTab('risk')" class="text-[#0c2340] hover:underline font-bold">ตรวจสอบข้อกำหนดเสี่ยง &rarr;</button></div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 border-l-4 border-l-amber-500 p-5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-500">แจ้งเตือนวันสำคัญ</span>
+                <div class="w-9 h-9 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center"><i data-lucide="calendar-clock" class="w-4 h-4"></i></div>
+              </div>
+              <div id="kpi-alerts-pending" class="text-2xl font-extrabold text-amber-700 mt-2">0</div>
+              <div class="text-xs text-slate-500 mt-1"><button type="button" onclick="switchTab('alerts')" class="text-[#0c2340] hover:underline font-bold">ดูรายการใกล้ครบกำหนด &rarr;</button></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h2 class="text-sm font-extrabold text-[#0c2340]">มูลค่าสัญญาแยกตามหมวดหมู่ (ล้านบาท)</h2>
+                  <p class="text-xs text-slate-500">เปรียบเทียบมูลค่ารวมและจำนวนฉบับในคลังเอกสาร</p>
+                </div>
+                <span class="text-xs px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-semibold">ปีงบประมาณ 2026</span>
+              </div>
+              <div class="relative h-72"><canvas id="chart-category"></canvas></div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="mb-4">
+                <h2 class="text-sm font-extrabold text-[#0c2340]">สัดส่วนระดับความเสี่ยง AI</h2>
+                <p class="text-xs text-slate-500">ประเมินอัตโนมัติจากข้อกำหนดในสัญญา</p>
+              </div>
+              <div class="relative h-72"><canvas id="chart-risk"></canvas></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-extrabold text-[#0c2340] flex items-center gap-2"><i data-lucide="alarm-clock" class="w-4 h-4 text-amber-600"></i> กำหนดการสำคัญที่ใกล้ถึง</h2>
+                <button type="button" onclick="switchTab('alerts')" class="text-xs font-bold text-[#0c2340] hover:underline">ดูทั้งหมด</button>
+              </div>
+              <div id="dashboard-upcoming-list" class="space-y-3"></div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="text-sm font-extrabold text-[#0c2340] flex items-center gap-2"><i data-lucide="activity" class="w-4 h-4 text-[#0c2340]"></i> สัญญาล่าสุดในคลังทะเบียน</h2>
+                <button type="button" onclick="switchTab('repository')" class="text-xs font-bold text-[#0c2340] hover:underline">เปิดคลังเอกสาร</button>
+              </div>
+              <div id="dashboard-recent-list" class="space-y-3"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. EXTRACTOR & CONVERTER VIEW -->
+        <section id="view-extractor" class="tab-view hidden space-y-6 fade-in">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <h2 class="text-sm font-extrabold text-[#0c2340] mb-1">อัปโหลดไฟล์สัญญาเพื่อดึงข้อมูล (OCR + AI)</h2>
+                <p class="text-xs text-slate-500 mb-4">รองรับไฟล์ PDF, DOCX, TXT หรือภาพสแกน เพื่อแปลงเป็นข้อมูลโครงสร้างและตรวจสอบความเสี่ยงอัตโนมัติ</p>
+
+                <label for="file-upload-input" id="dropzone" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-[#0c2340] hover:bg-slate-50 rounded-xl p-8 cursor-pointer transition-colors text-center">
+                  <div class="w-12 h-12 rounded-xl bg-slate-100 text-[#0c2340] flex items-center justify-center mb-3"><i data-lucide="upload-cloud" class="w-6 h-6"></i></div>
+                  <div class="text-sm font-bold text-slate-800">คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่</div>
+                  <div class="text-xs text-slate-400 mt-1">รองรับ PDF และ TXT (วิเคราะห์ด้วย FastAPI + Gemini AI, ไม่เกิน 25 MB)</div>
+                  <input id="file-upload-input" type="file" accept=".pdf,.txt" class="hidden" onchange="handleFileUpload(event)" />
+                </label>
+
+                <div class="mt-5">
+                  <div class="text-xs font-bold text-slate-600 mb-2">หรือทดลองใช้ไฟล์สัญญาตัวอย่าง:</div>
+                  <div class="grid grid-cols-1 gap-2">
+                    <button type="button" onclick="runSampleExtraction('cloud')" class="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:border-[#0c2340] hover:bg-slate-50 text-left transition-colors">
+                      <div>
+                        <div class="text-xs font-bold text-slate-800">สัญญาให้บริการ Cloud &amp; SLA 2027.pdf</div>
+                        <div class="text-[11px] text-slate-500">หมวด: บริการ IT • มีเงื่อนไข Auto-Renewal</div>
+                      </div>
+                      <span class="text-xs font-bold text-[#0c2340]">ดึงข้อมูล &rarr;</span>
+                    </button>
+                    <button type="button" onclick="runSampleExtraction('lease')" class="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:border-[#0c2340] hover:bg-slate-50 text-left transition-colors">
+                      <div>
+                        <div class="text-xs font-bold text-slate-800">สัญญาเช่าอาคารสำนักงาน_สาทร.docx</div>
+                        <div class="text-[11px] text-slate-500">หมวด: เช่าพื้นที่ • มีมัดจำและค่าปรับ</div>
+                      </div>
+                      <span class="text-xs font-bold text-[#0c2340]">ดึงข้อมูล &rarr;</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">สถานะการประมวลผลอัตโนมัติ</h3>
+                <div class="space-y-2.5 text-xs" id="pipeline-steps">
+                  <div class="flex items-center gap-2.5 text-slate-500" data-step="1"><span class="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center font-bold text-[11px]">1</span><span>อ่านเอกสารและแปลงข้อความ (OCR / Text Extraction)</span></div>
+                  <div class="flex items-center gap-2.5 text-slate-500" data-step="2"><span class="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center font-bold text-[11px]">2</span><span>จำแนกคู่สัญญา วันที่ มูลค่า และเงื่อนไขสำคัญ (NER)</span></div>
+                  <div class="flex items-center gap-2.5 text-slate-500" data-step="3"><span class="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center font-bold text-[11px]">3</span><span>คัดกรองความเสี่ยงด้วย AI และสร้างวันแจ้งเตือน</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+                <div>
+                  <h2 class="text-sm font-extrabold text-[#0c2340]">ผลลัพธ์การดึงข้อมูลและแปลงไฟล์</h2>
+                  <p id="extract-source-label" class="text-xs text-slate-500">เลือกไฟล์หรือตัวอย่างด้านซ้ายเพื่อเริ่มต้น</p>
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-lg">
+                  <button type="button" onclick="setExtractView('form')" id="ext-tab-form" class="px-3 py-1 rounded-md text-xs font-bold bg-white text-[#0c2340] shadow-sm">ตารางข้อมูล</button>
+                  <button type="button" onclick="setExtractView('json')" id="ext-tab-json" class="px-3 py-1 rounded-md text-xs font-bold text-slate-600">JSON</button>
+                  <button type="button" onclick="setExtractView('csv')" id="ext-tab-csv" class="px-3 py-1 rounded-md text-xs font-bold text-slate-600">CSV</button>
+                  <button type="button" onclick="setExtractView('md')" id="ext-tab-md" class="px-3 py-1 rounded-md text-xs font-bold text-slate-600">Markdown</button>
+                </div>
+              </div>
+
+              <div id="extract-empty-state" class="flex-1 flex flex-col items-center justify-center py-16 text-center">
+                <div class="w-14 h-14 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3"><i data-lucide="file-output" class="w-7 h-7"></i></div>
+                <div class="text-sm font-bold text-slate-700">ยังไม่มีข้อมูลที่ถูกดึง</div>
+                <div class="text-xs text-slate-400 mt-1 max-w-xs">อัปโหลดไฟล์สัญญาของคุณ หรือกดปุ่มสัญญาตัวอย่างเพื่อดูการแปลงข้อมูลอัตโนมัติ</div>
+              </div>
+
+              <div id="extract-result-panel" class="hidden flex-1 flex flex-col justify-between pt-4 space-y-4">
+                <div id="extract-view-form" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">ชื่อสัญญา</label>
+                    <input id="ext-title" type="text" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-[#0c2340] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">เลขที่อ้างอิงสัญญา</label>
+                    <input id="ext-code" type="text" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-[#0c2340] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">ประเภทสัญญา</label>
+                    <select id="ext-category" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-[#0c2340] outline-none bg-white">
+                      <option value="บริการ IT">บริการ IT</option>
+                      <option value="จัดซื้อจัดจ้าง">จัดซื้อจัดจ้าง</option>
+                      <option value="เช่าพื้นที่">เช่าพื้นที่</option>
+                      <option value="NDA / ความลับ">NDA / ความลับ</option>
+                      <option value="พันธมิตรธุรกิจ">พันธมิตรธุรกิจ</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">คู่สัญญา</label>
+                    <input id="ext-party" type="text" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-[#0c2340] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">มูลค่าสัญญา (บาท)</label>
+                    <input id="ext-value" type="number" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-[#0c2340] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">วันที่มีผลบังคับใช้</label>
+                    <input id="ext-start" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-[#0c2340] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">วันหมดอายุสัญญา</label>
+                    <input id="ext-end" type="date" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-[#0c2340] outline-none" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">เงื่อนไขสำคัญที่ AI สรุปได้</label>
+                    <textarea id="ext-summary" rows="3" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:border-[#0c2340] outline-none"></textarea>
+                  </div>
+                </div>
+
+                <div id="extract-view-code" class="hidden">
+                  <pre id="extract-code-output" class="bg-[#08172c] text-emerald-300 text-xs p-4 rounded-lg overflow-x-auto max-h-80 scrollbar-thin"></pre>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="downloadConvertedFile()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700"><i data-lucide="download" class="w-4 h-4"></i><span>ดาวน์โหลดไฟล์ที่แปลง</span></button>
+                    <button type="button" onclick="copyConvertedOutput()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700"><i data-lucide="copy" class="w-4 h-4"></i><span>คัดลอก</span></button>
+                  </div>
+                  <button type="button" onclick="saveExtractedToRepo()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0c2340] hover:bg-[#13325b] text-white text-xs font-bold shadow-sm"><i data-lucide="database-zap" class="w-4 h-4 text-amber-400"></i><span>บันทึกลงคลังและวิเคราะห์ความเสี่ยง</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. AI RISK SCREENING VIEW -->
+        <section id="view-risk" class="tab-view hidden space-y-6 fade-in">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col max-h-[680px]">
+              <div class="flex items-center justify-between mb-3">
+                <h2 class="text-sm font-extrabold text-[#0c2340]">รายการสัญญาที่คัดกรอง</h2>
+                <select id="risk-filter-level" onchange="renderRiskView()" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 outline-none">
+                  <option value="all">ทุกระดับ</option>
+                  <option value="high">ความเสี่ยงสูง</option>
+                  <option value="medium">ความเสี่ยงปานกลาง</option>
+                  <option value="low">ความเสี่ยงต่ำ</option>
+                </select>
+              </div>
+              <div id="risk-contract-list" class="space-y-2 overflow-y-auto scrollbar-thin pr-1"></div>
+            </div>
+
+            <div class="lg:col-span-8 space-y-4">
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span id="risk-detail-code" class="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">CNT-000</span>
+                      <span id="risk-detail-badge"></span>
+                    </div>
+                    <h2 id="risk-detail-title" class="text-lg font-extrabold text-[#0c2340] mt-1.5">เลือกสัญญา</h2>
+                    <p id="risk-detail-party" class="text-xs text-slate-500 mt-0.5">คู่สัญญา</p>
+                  </div>
+                  <div class="flex items-center gap-4">
+                    <div class="text-right">
+                      <div class="text-[11px] text-slate-500 font-semibold">AI Risk Score</div>
+                      <div id="risk-detail-score" class="text-2xl font-extrabold text-[#0c2340]">0/100</div>
+                    </div>
+                    <button type="button" onclick="rescanSelectedRisk()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#0c2340] text-xs font-bold border border-slate-300 transition-colors"><i data-lucide="sparkles" class="w-4 h-4 text-amber-600"></i><span>สแกนใหม่ด้วย AI</span></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <h3 class="text-sm font-extrabold text-[#0c2340] mb-3 flex items-center gap-2"><i data-lucide="list-checks" class="w-4 h-4 text-amber-600"></i> ข้อกำหนดที่ AI ตรวจพบและคำแนะนำแก้ไข</h3>
+                <div id="risk-clauses-list" class="space-y-3"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. AUTOMATED KEY DATE ALERTS VIEW -->
+        <section id="view-alerts" class="tab-view hidden space-y-6 fade-in">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                  <h2 class="text-sm font-extrabold text-[#0c2340]">ศูนย์แจ้งเตือนวันสำคัญและกำหนดต่ออายุ</h2>
+                  <p class="text-xs text-slate-500">คำนวณอัตโนมัติจากวันหมดอายุและรอบแจ้งยกเลิกล่วงหน้า</p>
+                </div>
+                <select id="alert-filter-status" onchange="renderAlertsView()" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 outline-none">
+                  <option value="pending">รอดำเนินการ</option>
+                  <option value="acknowledged">รับทราบแล้ว</option>
+                  <option value="all">ทั้งหมด</option>
+                </select>
+              </div>
+              <div id="alerts-list" class="space-y-3"></div>
+            </div>
+
+            <div class="lg:col-span-4 space-y-4">
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <h3 class="text-sm font-extrabold text-[#0c2340] mb-1">ตั้งค่ากฎการแจ้งเตือนอัตโนมัติ</h3>
+                <p class="text-xs text-slate-500 mb-4">กำหนดช่องทางและระยะเวลาแจ้งเตือนล่วงหน้า</p>
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">แจ้งเตือนล่วงหน้าก่อนหมดอายุ</label>
+                    <div class="grid grid-cols-3 gap-2">
+                      <label class="flex items-center gap-1.5 p-2 rounded-lg border border-slate-200 text-xs cursor-pointer"><input type="checkbox" id="rule-90" checked class="rounded text-[#0c2340]" onchange="saveAlertSettings()" /><span>90 วัน</span></label>
+                      <label class="flex items-center gap-1.5 p-2 rounded-lg border border-slate-200 text-xs cursor-pointer"><input type="checkbox" id="rule-60" checked class="rounded text-[#0c2340]" onchange="saveAlertSettings()" /><span>60 วัน</span></label>
+                      <label class="flex items-center gap-1.5 p-2 rounded-lg border border-slate-200 text-xs cursor-pointer"><input type="checkbox" id="rule-30" checked class="rounded text-[#0c2340]" onchange="saveAlertSettings()" /><span>30 วัน</span></label>
+                    </div>
+                  </div>
+                  <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div class="text-xs font-bold text-slate-700">ช่องทางการรับแจ้งเตือน</div>
+                    <label class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 cursor-pointer"><span class="text-xs font-semibold text-slate-700">อีเมลผู้รับผิดชอบ (Email)</span><input type="checkbox" id="chan-email" checked class="rounded text-[#0c2340]" onchange="saveAlertSettings()" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 cursor-pointer"><span class="text-xs font-semibold text-slate-700">LINE Notify ทีมกฎหมาย</span><input type="checkbox" id="chan-line" checked class="rounded text-[#0c2340]" onchange="saveAlertSettings()" /></label>
+                    <label class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 cursor-pointer"><span class="text-xs font-semibold text-slate-700">ปฏิทินองค์กร (Calendar Sync)</span><input type="checkbox" id="chan-cal" class="rounded text-[#0c2340]" onchange="saveAlertSettings()" /></label>
+                  </div>
+                  <button type="button" onclick="sendTestNotification()" class="w-full py-2.5 rounded-lg bg-[#0c2340] hover:bg-[#13325b] text-white text-xs font-bold transition-colors">ส่งการแจ้งเตือนทดสอบทันที</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. DOCUMENT REPOSITORY VIEW -->
+        <section id="view-repository" class="tab-view hidden space-y-5 fade-in">
+          <div class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div class="flex flex-wrap items-center gap-2" id="repo-category-pills"></div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="repo-status-filter" onchange="renderRepository()" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 outline-none">
+                  <option value="all">ทุกสถานะ</option>
+                  <option value="active">มีผลบังคับใช้</option>
+                  <option value="expiring">ใกล้หมดอายุ</option>
+                  <option value="review">รอตรวจสอบ</option>
+                </select>
+                <button type="button" id="btn-seed-supabase" onclick="seedSampleContractsToSupabase()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold transition-colors"><i data-lucide="database-zap" class="w-3.5 h-3.5"></i><span>เพิ่มข้อมูลตัวอย่างลง Supabase</span></button>
+                <button type="button" onclick="switchTab('extractor')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0c2340] hover:bg-[#13325b] text-white text-xs font-bold"><i data-lucide="file-plus" class="w-3.5 h-3.5 text-amber-400"></i><span>เพิ่มเอกสาร</span></button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b-2 border-slate-200 bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
+                    <th class="py-3 px-3">รหัส / ชื่อสัญญา</th>
+                    <th class="py-3 px-3">หมวดหมู่</th>
+                    <th class="py-3 px-3">คู่สัญญา</th>
+                    <th class="py-3 px-3">วันหมดอายุ</th>
+                    <th class="py-3 px-3 text-right">มูลค่า (บาท)</th>
+                    <th class="py-3 px-3">ความเสี่ยง</th>
+                    <th class="py-3 px-3 text-right">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="repo-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. CONTRACT SEARCH VIEW -->
+        <section id="view-search" class="tab-view hidden space-y-5 fade-in">
+          <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div class="md:col-span-5 relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                <input id="search-query-input" type="text" oninput="renderSearch()" placeholder="พิมพ์คำค้นหา เช่น ชื่อสัญญา, คู่สัญญา, ค่าปรับ, PDPA, ต่ออายุ..." class="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg border border-slate-300 focus:border-[#0c2340] outline-none" />
+              </div>
+              <div class="md:col-span-3">
+                <select id="search-cat-filter" onchange="renderSearch()" class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white outline-none">
+                  <option value="all">ทุกประเภทสัญญา</option>
+                  <option value="บริการ IT">บริการ IT</option>
+                  <option value="จัดซื้อจัดจ้าง">จัดซื้อจัดจ้าง</option>
+                  <option value="เช่าพื้นที่">เช่าพื้นที่</option>
+                  <option value="NDA / ความลับ">NDA / ความลับ</option>
+                  <option value="พันธมิตรธุรกิจ">พันธมิตรธุรกิจ</option>
+                </select>
+              </div>
+              <div class="md:col-span-2">
+                <select id="search-risk-filter" onchange="renderSearch()" class="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white outline-none">
+                  <option value="all">ทุกระดับเสี่ยง</option>
+                  <option value="high">เสี่ยงสูง</option>
+                  <option value="medium">เสี่ยงปานกลาง</option>
+                  <option value="low">เสี่ยงต่ำ</option>
+                </select>
+              </div>
+              <div class="md:col-span-2">
+                <button type="button" onclick="resetSearchFilters()" class="w-full py-2.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700">ล้างตัวกรอง</button>
+              </div>
+            </div>
+            <div id="search-result-count" class="text-xs text-slate-500 mt-3">พบ 0 รายการ</div>
+          </div>
+          <div id="search-results-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Contract Detail Modal -->
+  <div id="contract-modal" class="fixed inset-0 z-50 bg-slate-900/50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden border-t-4 border-[#0c2340]">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <span id="modal-code" class="text-xs font-mono text-amber-700 font-bold"></span>
+          <h3 id="modal-title" class="text-base font-extrabold text-[#0c2340]"></h3>
+        </div>
+        <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="modal-body" class="p-6 overflow-y-auto space-y-4 text-sm scrollbar-thin"></div>
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button type="button" id="modal-go-risk-btn" class="px-4 py-2 rounded-lg bg-[#0c2340] hover:bg-[#13325b] text-white text-xs font-bold">วิเคราะห์ความเสี่ยง AI</button>
+        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth Modal (Minimal Google + Email UI) -->
+  <div id="auth-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-7 relative">
+      <button type="button" onclick="closeAuthModal()" class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors" aria-label="ปิด">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+
+      <div class="text-center mb-5">
+        <div class="w-12 h-12 rounded-xl bg-[#0c2340] text-amber-400 flex items-center justify-center mx-auto mb-3 shadow-sm">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
+        </div>
+        <h3 id="auth-modal-title" class="text-2xl font-extrabold text-[#0c2340]">เข้าสู่ระบบ</h3>
+        <p class="text-sm text-slate-500 mt-1">เพื่อใช้งาน SmartContract AI</p>
+      </div>
+
+      <div id="auth-status-msg" class="hidden mb-4 p-3 rounded-xl text-xs font-semibold leading-relaxed"></div>
+
+      <!-- Step 1: Two clean choices (Google or Email) -->
+      <div id="auth-choice-view" class="space-y-3">
+        <button type="button" onclick="signInWithGoogle()" class="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-[#0c2340] shadow-sm transition-colors">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.37 24 12 24Z"/>
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.37 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+          </svg>
+          <span>เข้าสู่ระบบด้วย Google</span>
+        </button>
+
+        <div class="relative flex items-center py-0.5">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="shrink mx-3 text-xs font-medium text-slate-400">หรือ</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+
+        <button type="button" onclick="toggleEmailForm(true, 'login')" class="w-full flex items-center justify-center gap-2.5 py-3 px-4 rounded-xl bg-[#0c2340] hover:bg-[#13325b] text-white text-sm font-bold shadow-sm transition-colors">
+          <i data-lucide="mail" class="w-4 h-4"></i>
+          <span>เข้าสู่ระบบด้วยอีเมล</span>
+        </button>
+
+        <button type="button" onclick="toggleEmailForm(true, 'signup')" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-[#0c2340] transition-colors">
+          <i data-lucide="user-plus" class="w-4 h-4 text-amber-600"></i>
+          <span>ยังไม่มีบัญชี? สมัครสมาชิกใหม่ด้วยอีเมล</span>
+        </button>
+      </div>
+
+      <!-- Step 2: Email & Password Form (Login / Sign Up) -->
+      <form id="auth-email-view" onsubmit="handleEmailAuth(event)" class="hidden space-y-3.5">
+        <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
+          <button type="button" id="auth-tab-login" onclick="setEmailAuthMode('login')" class="py-1.5 rounded-lg text-xs font-bold bg-white text-[#0c2340] shadow-sm transition-colors">เข้าสู่ระบบ</button>
+          <button type="button" id="auth-tab-signup" onclick="setEmailAuthMode('signup')" class="py-1.5 rounded-lg text-xs font-bold text-slate-600 transition-colors">สมัครสมาชิกใหม่</button>
+        </div>
+        <div id="auth-fullname-wrap" class="hidden">
+          <label class="block text-xs font-bold text-slate-700 mb-1">ชื่อ-นามสกุล</label>
+          <input id="auth-fullname" type="text" placeholder="เช่น สมชาย ใจดี" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:border-[#0c2340] outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">อีเมล</label>
+          <input id="auth-email" type="email" required placeholder="name@example.com" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:border-[#0c2340] outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">รหัสผ่าน <span id="auth-password-hint" class="font-normal text-slate-400 hidden">(อย่างน้อย 6 ตัวอักษร)</span></label>
+          <input id="auth-password" type="password" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 focus:border-[#0c2340] outline-none" />
+        </div>
+        <button type="submit" id="auth-submit-btn" class="w-full py-3 rounded-xl bg-[#0c2340] hover:bg-[#13325b] text-white text-sm font-bold transition-colors">เข้าสู่ระบบ</button>
+        <button type="button" onclick="toggleEmailForm(false)" class="w-full py-2 text-xs font-semibold text-slate-500 hover:text-[#0c2340]">&larr; กลับไปเลือกวิธีเข้าสู่ระบบ</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    const TODAY = new Date('2026-12-14T00:00:00');
+    const API_BASE_URL = (window.location.protocol === 'file:' || (window.location.port && window.location.port !== '8000'))
+      ? 'http://127.0.0.1:8000'
+      : '';
+
+    const SAMPLE_CONTRACTS_TEMPLATE = [
+      {
+        id: 'c1',
+        code: 'CNT-2026-001',
+        title: 'สัญญาให้บริการระบบ Cloud Infrastructure & SLA',
+        category: 'บริการ IT',
+        party: 'บริษัท สยามคลาวด์ เซอร์วิส จำกัด',
+        value: 2400000,
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
+        status: 'expiring',
+        riskScore: 78,
+        riskLevel: 'high',
+        summary: 'ให้บริการเซิร์ฟเวอร์และสำรองข้อมูล SLA 99.9% พร้อมเงื่อนไขต่ออายุอัตโนมัติ 1 ปี หากไม่แจ้งยกเลิกล่วงหน้า 30 วัน',
+        clauses: [
+          { id: 'cl-1', title: 'ข้อ 8.2 การต่ออายุอัตโนมัติ (Auto-Renewal)', severity: 'high', excerpt: 'หากผู้ว่าจ้างไม่แจ้งยกเลิกเป็นลายลักษณ์อักษรล่วงหน้า 30 วัน สัญญาจะต่ออายุอัตโนมัติอีก 12 เดือน พร้อมปรับราคาขึ้น 8%', suggestion: 'แก้ไขเป็นต้องได้รับการยืนยันเป็นลายลักษณ์อักษรจากทั้งสองฝ่ายก่อนต่ออายุ และจำกัดการปรับราคาไม่เกิน 3%', resolved: false },
+          { id: 'cl-2', title: 'ข้อ 11.4 ข้อจำกัดความรับผิด (Limitation of Liability)', severity: 'high', excerpt: 'ผู้ให้บริการจำกัดความรับผิดชอบสูงสุดไม่เกินค่าบริการ 1 เดือน แม้เกิดเหตุข้อมูลรั่วไหลจากความประมาท', suggestion: 'กำหนดข้อยกเว้นความรับผิดกรณีละเมิด PDPA หรือความประมาทเลินเล่ออย่างร้ายแรงให้รับผิดตามความเสียหายจริง', resolved: false }
+        ]
+      },
+      {
+        id: 'c2',
+        code: 'CNT-2026-014',
+        title: 'สัญญาเช่าพื้นที่อาคารสำนักงาน อาคารสาทร ทาวเวอร์',
+        category: 'เช่าพื้นที่',
+        party: 'บริษัท สาทร พร็อพเพอร์ตี้ ดีเวลลอปเมนท์ จำกัด',
+        value: 3600000,
+        startDate: '2025-02-01',
+        endDate: '2027-01-31',
+        status: 'expiring',
+        riskScore: 54,
+        riskLevel: 'medium',
+        summary: 'เช่าพื้นที่ชั้น 14 ขนาด 420 ตร.ม. เงินประกัน 3 เดือน มีค่าปรับกรณีคืนพื้นที่ล่าช้าวันละ 0.2% ของค่าเช่ารายเดือน',
+        clauses: [
+          { id: 'cl-3', title: 'ข้อ 6.1 เงื่อนไขการคืนเงินมัดจำ', severity: 'medium', excerpt: 'ผู้ให้เช่าจะคืนเงินประกันภายใน 60 วันหลังส่งมอบพื้นที่คืน โดยไม่มีดอกเบี้ย', suggestion: 'ลดระยะเวลาคืนเงินประกันเป็นภายใน 30 วันหลังตรวจรับพื้นที่เรียบร้อย', resolved: false }
+        ]
+      },
+      {
+        id: 'c3',
+        code: 'CNT-2026-022',
+        title: 'สัญญาจัดซื้ออุปกรณ์เครือข่ายและติดตั้ง Firewall',
+        category: 'จัดซื้อจัดจ้าง',
+        party: 'บริษัท เน็ตเวิร์ค ซีเคียวริตี้ โซลูชั่น จำกัด',
+        value: 1850000,
+        startDate: '2026-06-15',
+        endDate: '2027-06-14',
+        status: 'active',
+        riskScore: 22,
+        riskLevel: 'low',
+        summary: 'จัดซื้อและติดตั้งอุปกรณ์ Firewall ระดับองค์กร พร้อมรับประกันฮาร์ดแวร์ 1 ปี และบริการ Onsite ภายใน 4 ชั่วโมง',
+        clauses: [
+          { id: 'cl-4', title: 'ข้อ 4.3 การรับประกันและค่าปรับส่งมอบล่าช้า', severity: 'low', excerpt: 'กำหนดค่าปรับส่งมอบล่าช้า 0.1% ต่อวัน และรับประกันอุปกรณ์ 12 เดือนเต็ม', suggestion: 'เงื่อนไขเป็นมาตรฐานและคุ้มครองผู้ซื้ออย่างเหมาะสม', resolved: true }
+        ]
+      },
+      {
+        id: 'c4',
+        code: 'CNT-2026-031',
+        title: 'ข้อตกลงรักษาความลับทางการค้า (Mutual NDA)',
+        category: 'NDA / ความลับ',
+        party: 'บริษัท อัลฟ่า ฟินเทค จำกัด',
+        value: 0,
+        startDate: '2026-09-01',
+        endDate: '2028-08-31',
+        status: 'active',
+        riskScore: 18,
+        riskLevel: 'low',
+        summary: 'ข้อตกลงรักษาความลับร่วมกันสำหรับการเชื่อมต่อ API ระบบชำระเงิน มีผลผูกพัน 2 ปีและหลังสิ้นสุดสัญญาอีก 3 ปี',
+        clauses: [
+          { id: 'cl-5', title: 'ข้อ 5 ขอบเขตข้อมูลความลับ', severity: 'low', excerpt: 'ครอบคลุมข้อมูลทางเทคนิคและข้อมูลลูกค้าทั้งสองฝ่ายอย่างสมดุล', suggestion: 'ผ่านเกณฑ์มาตรฐานด้านความปลอดภัยข้อมูล', resolved: true }
+        ]
+      },
+      {
+        id: 'c5',
+        code: 'CNT-2026-045',
+        title: 'สัญญาความร่วมมือทางการตลาดและตัวแทนจำหน่าย',
+        category: 'พันธมิตรธุรกิจ',
+        party: 'บริษัท โกลบอล รีเทล พาร์ทเนอร์ จำกัด',
+        value: 4200000,
+        startDate: '2026-03-01',
+        endDate: '2027-02-28',
+        status: 'review',
+        riskScore: 82,
+        riskLevel: 'high',
+        summary: 'แต่งตั้งตัวแทนจำหน่ายแบบ Exclusive ในเขตภาคกลาง กำหนดเป้าขายขั้นต่ำรายไตรมาส พร้อมสิทธิ์บอกเลิกสัญญาฝ่ายเดียว',
+        clauses: [
+          { id: 'cl-6', title: 'ข้อ 9.1 สิทธิ์บอกเลิกสัญญาฝ่ายเดียว', severity: 'high', excerpt: 'คู่สัญญาฝ่าย ก. สามารถบอกเลิกสัญญาได้ทันทีโดยไม่ต้องแจ้งล่วงหน้าและไม่ต้องชดเชยค่าใช้จ่ายการตลาด', suggestion: 'กำหนดให้ต้องแจ้งล่วงหน้าอย่างน้อย 60 วัน และชดเชยต้นทุนแคมเปญที่อนุมัติแล้ว', resolved: false }
+        ]
+      }
+    ];
+
+    let contracts = [];
+
+    let acknowledgedAlerts = new Set();
+    let activeTab = 'dashboard';
+    let selectedRiskContractId = null;
+    let selectedRepoCategory = 'all';
+    let currentExtractMode = 'form';
+    let extractedDraft = null;
+    let categoryChartInstance = null;
+    let riskChartInstance = null;
+
+    const PAGE_META = {
+      dashboard: ['แดชบอร์ดสรุปภาพรวม', 'ติดตามสถานะสัญญา มูลค่ารวม ความเสี่ยง และกำหนดการสำคัญแบบเรียลไทม์'],
+      extractor: ['ระบบดึงข้อมูลและแปลงไฟล์สัญญาอัตโนมัติ', 'อัปโหลดเอกสารเพื่อแยกข้อมูลโครงสร้างและแปลงรูปแบบไฟล์พร้อมใช้งาน'],
+      risk: ['ระบบคัดกรองและวิเคราะห์ความเสี่ยงด้วย AI', 'ตรวจสอบข้อกำหนดที่อาจเสียเปรียบ พร้อมคำแนะนำแก้ไขเชิงรุก'],
+      alerts: ['ระบบแจ้งเตือนวันสำคัญอัตโนมัติ', 'บริหารจัดการวันหมดอายุ รอบต่อสัญญา และช่องทางแจ้งเตือน'],
+      repository: ['คลังจัดเก็บเอกสารทะเบียนกลาง', 'จัดระเบียบ ค้นหา และตรวจสอบเอกสารสัญญาทุกฉบับในองค์กร'],
+      search: ['ระบบสืบค้นข้อมูลสัญญา', 'ค้นหาคำสำคัญ ชื่อคู่สัญญา และเงื่อนไขเฉพาะจากคลังข้อมูลทั้งหมด']
+    };
+
+    function enterWorkspace(tab = 'dashboard') {
+      document.getElementById('landing-shell').classList.add('hidden');
+      const ws = document.getElementById('workspace-shell');
+      ws.classList.remove('hidden');
+      ws.classList.add('flex');
+      switchTab(tab);
+      window.scrollTo(0, 0);
+    }
+
+    function exitToLanding() {
+      const ws = document.getElementById('workspace-shell');
+      ws.classList.add('hidden');
+      ws.classList.remove('flex');
+      document.getElementById('landing-shell').classList.remove('hidden');
+      document.getElementById('hero-kpi-total').textContent = contracts.length + ' ฉบับ';
+      document.getElementById('hero-kpi-risk').textContent = contracts.filter(c => c.riskLevel === 'high').length + ' ฉบับ';
+      window.scrollTo(0, 0);
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById('view-' + tab);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.className = isActive
+          ? 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold bg-[#13325b] text-amber-300 border-l-4 border-amber-400 transition-colors'
+          : 'nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition-colors';
+      });
+
+      const meta = PAGE_META[tab] || ['', ''];
+      document.getElementById('page-title').textContent = meta[0];
+      document.getElementById('page-subtitle').textContent = meta[1];
+      toggleSidebar(false);
+
+      if (tab === 'dashboard') renderDashboard();
+      if (tab === 'risk') renderRiskView();
+      if (tab === 'alerts') renderAlertsView();
+      if (tab === 'repository') renderRepository();
+      if (tab === 'search') renderSearch();
+    }
+
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function formatCurrency(num) {
+      if (!num || num === 0) return 'ไม่มีมูลค่าตัวเงิน';
+      return '฿' + Number(num).toLocaleString('th-TH');
+    }
+
+    function daysUntil(dateStr) {
+      const target = new Date(dateStr + 'T00:00:00');
+      return Math.ceil((target - TODAY) / (1000 * 60 * 60 * 24));
+    }
+
+    function riskBadgeHtml(level) {
+      if (level === 'high') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">ความเสี่ยงสูง</span>';
+      if (level === 'medium') return '<span class="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">ปานกลาง</span>';
+      return '<span class="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">ความเสี่ยงต่ำ</span>';
+    }
+
+    function statusBadgeHtml(status) {
+      if (status === 'expiring') return '<span class="text-xs font-bold text-amber-700">ใกล้หมดอายุ</span>';
+      if (status === 'review') return '<span class="text-xs font-bold text-blue-700">รอตรวจสอบ</span>';
+      return '<span class="text-xs font-bold text-emerald-700">มีผลบังคับใช้</span>';
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-700' : type === 'info' ? 'bg-[#0c2340]' : 'bg-emerald-700';
+      toast.className = `${bg} text-white text-xs font-bold px-4 py-3 rounded-lg shadow-lg pointer-events-auto fade-in flex items-center gap-2 border border-white/15`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3200);
+    }
+
+    function updateGlobalBadges() {
+      const highRiskCount = contracts.filter(c => c.riskLevel === 'high').length;
+      const upcomingAlerts = contracts.filter(c => daysUntil(c.endDate) <= 90 && !acknowledgedAlerts.has(c.id)).length;
+      document.getElementById('nav-risk-badge').textContent = highRiskCount;
+      document.getElementById('nav-alert-badge').textContent = upcomingAlerts;
+      const dot = document.getElementById('header-alert-dot');
+      if (upcomingAlerts > 0) dot.classList.remove('hidden');
+      else dot.classList.add('hidden');
+
+      const pct = contracts.length === 0 ? 0 : Math.min(95, contracts.length * 5);
+      document.getElementById('storage-usage-text').textContent = pct + '%';
+      document.getElementById('storage-usage-bar').style.width = pct + '%';
+
+      const heroTotal = document.getElementById('hero-kpi-total');
+      const heroRisk = document.getElementById('hero-kpi-risk');
+      const heroAlertTitle = document.getElementById('hero-alert-title');
+      const heroAlertSub = document.getElementById('hero-alert-sub');
+      if (heroTotal) heroTotal.textContent = contracts.length + ' ฉบับ';
+      if (heroRisk) heroRisk.textContent = highRiskCount + ' ฉบับ';
+      if (heroAlertTitle && heroAlertSub) {
+        const nextUrgent = contracts
+          .map(c => ({ ...c, days: daysUntil(c.endDate) }))
+          .filter(c => c.days <= 90 && !acknowledgedAlerts.has(c.id))
+          .sort((a, b) => a.days - b.days)[0];
+        if (nextUrgent) {
+          heroAlertTitle.textContent = `แจ้งเตือนเร่งด่วน: ${nextUrgent.title}`;
+          heroAlertSub.textContent = `ครบกำหนด ${nextUrgent.endDate} (เหลืออีก ${nextUrgent.days} วัน)`;
+        } else {
+          heroAlertTitle.textContent = 'ยังไม่มีรายการแจ้งเตือนเร่งด่วน';
+          heroAlertSub.textContent = 'นำเข้าเอกสารสัญญาเพื่อเริ่มคัดกรองและติดตามวันครบกำหนด';
+        }
+      }
+    }
+
+    function renderDashboard() {
+      updateGlobalBadges();
+      const total = contracts.length;
+      const activeCount = contracts.filter(c => c.status === 'active' || c.status === 'expiring').length;
+      const totalVal = contracts.reduce((acc, c) => acc + (Number(c.value) || 0), 0);
+      const highRisk = contracts.filter(c => c.riskLevel === 'high').length;
+      const pendingAlerts = contracts.filter(c => daysUntil(c.endDate) <= 90 && !acknowledgedAlerts.has(c.id)).length;
+
+      document.getElementById('kpi-total-contracts').textContent = total + ' ฉบับ';
+      document.getElementById('kpi-active-sub').textContent = `กำลังมีผลบังคับใช้ ${activeCount} ฉบับ`;
+      document.getElementById('kpi-total-value').textContent = totalVal === 0 ? '฿0' : '฿' + (totalVal / 1000000).toFixed(2) + 'M';
+      document.getElementById('kpi-high-risk').textContent = highRisk + ' ฉบับ';
+      document.getElementById('kpi-alerts-pending').textContent = pendingAlerts + ' รายการ';
+
+      const upcoming = contracts
+        .map(c => ({ ...c, days: daysUntil(c.endDate) }))
+        .filter(c => c.days <= 120)
+        .sort((a, b) => a.days - b.days)
+        .slice(0, 4);
+
+      document.getElementById('dashboard-upcoming-list').innerHTML = upcoming.length ? upcoming.map(c => `
+        <div class="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors">
+          <div class="min-w-0 pr-3">
+            <div class="text-xs font-bold text-[#0c2340] truncate">${c.title}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${c.party} • ครบกำหนด ${c.endDate}</div>
+          </div>
+          <span class="shrink-0 text-xs font-bold px-2.5 py-1 rounded ${c.days <= 30 ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}">อีก ${c.days} วัน</span>
+        </div>
+      `).join('') : '<div class="text-xs text-slate-400 py-4 text-center">ไม่มีกำหนดการเร่งด่วน</div>';
+
+      document.getElementById('dashboard-recent-list').innerHTML = contracts.length ? contracts.slice(0, 4).map(c => `
+        <div onclick="openContractModal('${c.id}')" class="flex items-center justify-between p-3 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors">
+          <div class="min-w-0 pr-3">
+            <div class="text-xs font-bold text-[#0c2340] truncate">${c.title}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${c.code} • ${c.category}</div>
+          </div>
+          ${riskBadgeHtml(c.riskLevel)}
+        </div>
+      `).join('') : '<div class="text-xs text-slate-400 py-4 text-center">ยังไม่มีสัญญาในคลังทะเบียน</div>';
+
+      renderCharts();
+    }
+
+    function renderCharts() {
+      const catTotals = {};
+      contracts.forEach(c => {
+        catTotals[c.category] = (catTotals[c.category] || 0) + (Number(c.value) || 0) / 1000000;
+      });
+      const labels = Object.keys(catTotals);
+      const dataVals = Object.values(catTotals).map(v => Number(v.toFixed(2)));
+
+      const ctx1 = document.getElementById('chart-category').getContext('2d');
+      if (categoryChartInstance) categoryChartInstance.destroy();
+      categoryChartInstance = new Chart(ctx1, {
+        type: 'bar',
+        data: { labels, datasets: [{ label: 'มูลค่า (ล้านบาท)', data: dataVals, backgroundColor: '#0c2340', borderRadius: 6, maxBarThickness: 42 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } } }
+      });
+
+      const riskCounts = [
+        contracts.filter(c => c.riskLevel === 'low').length,
+        contracts.filter(c => c.riskLevel === 'medium').length,
+        contracts.filter(c => c.riskLevel === 'high').length
+      ];
+      const ctx2 = document.getElementById('chart-risk').getContext('2d');
+      if (riskChartInstance) riskChartInstance.destroy();
+      riskChartInstance = new Chart(ctx2, {
+        type: 'doughnut',
+        data: { labels: ['ความเสี่ยงต่ำ', 'ความเสี่ยงปานกลาง', 'ความเสี่ยงสูง'], datasets: [{ data: riskCounts, backgroundColor: ['#047857', '#d97706', '#be123c'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '66%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 14 } } } }
+      });
+    }
+
+    let selectedUploadFile = null;
+
+    async function analyzeFileWithBackend(file) {
+      const steps = document.querySelectorAll('#pipeline-steps > div');
+      steps.forEach(s => { s.className = 'flex items-center gap-2.5 text-slate-400'; });
+      steps[0].className = 'flex items-center gap-2.5 text-amber-600 font-bold';
+      document.getElementById('extract-source-label').textContent = `กำลังอัปโหลดและวิเคราะห์ไฟล์: ${file.name}...`;
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/analyze-contract`, {
+          method: 'POST',
+          body: formData
+        });
+        steps[0].className = 'flex items-center gap-2.5 text-emerald-700 font-bold';
+        steps[1].className = 'flex items-center gap-2.5 text-amber-600 font-bold';
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+
+        steps[1].className = 'flex items-center gap-2.5 text-emerald-700 font-bold';
+        steps[2].className = 'flex items-center gap-2.5 text-emerald-700 font-bold';
+
+        extractedDraft = {
+          sourceName: data.source_name || file.name,
+          title: data.title,
+          code: data.code,
+          category: data.category,
+          party: data.party,
+          value: Number(data.value) || 0,
+          startDate: data.start_date,
+          endDate: data.end_date,
+          summary: data.summary,
+          riskScore: Number(data.risk_score) || 0,
+          riskLevel: data.risk_level || 'medium',
+          clauses: Array.isArray(data.clauses) ? data.clauses : [],
+          mode: data.mode || 'mock'
+        };
+
+        populateExtractForm(extractedDraft);
+        const modeLabel = data.mode === 'gemini'
+          ? 'วิเคราะห์ด้วย Google Gemini AI สำเร็จ'
+          : 'วิเคราะห์สำเร็จ (โหมดจำลองอัตโนมัติ — ยังไม่ได้ตั้งค่า GEMINI_API_KEY)';
+        showToast(data.warning ? `${modeLabel} (${data.warning})` : modeLabel, data.mode === 'gemini' ? 'success' : 'info');
+      } catch (err) {
+        steps.forEach(s => { s.className = 'flex items-center gap-2.5 text-rose-600'; });
+        document.getElementById('extract-source-label').textContent = `วิเคราะห์ไม่สำเร็จ: ${err.message}`;
+        showToast('ไม่สามารถวิเคราะห์ไฟล์ผ่าน Backend API ได้: ' + err.message, 'error');
+      }
+    }
+
+    async function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      selectedUploadFile = file;
+      await analyzeFileWithBackend(file);
+      event.target.value = '';
+    }
+
+    async function runSampleExtraction(type) {
+      let sampleName;
+      let sampleContent;
+      if (type === 'cloud') {
+        sampleName = 'สัญญาให้บริการ_Cloud_SLA_2027.txt';
+        sampleContent = [
+          'สัญญาให้บริการระบบ Enterprise Cloud & AI Backup 2027',
+          'เลขที่สัญญา: CNT-2027-088',
+          'คู่สัญญา: บริษัท ไทยเทค คลาวด์ จำกัด',
+          'มูลค่าสัญญา: 1,920,000 บาท',
+          'ระยะเวลาสัญญา: 2027-01-01 ถึง 2027-12-31',
+          'เงื่อนไขสำคัญ: ให้บริการ Cloud Uptime 99.95% มีเงื่อนไขการต่ออายุอัตโนมัติ (Auto-Renewal) อีก 1 ปี หากไม่แจ้งยกเลิกล่วงหน้า 45 วัน',
+          'ข้อจำกัดความรับผิด: ผู้ให้บริการจำกัดความรับผิดชอบสูงสุดไม่เกินค่าบริการ 1 เดือน แม้เกิดเหตุข้อมูลรั่วไหลหรือละเมิด PDPA'
+        ].join('\n');
+      } else {
+        sampleName = 'สัญญาเช่าอาคารสำนักงาน_สาทร.txt';
+        sampleContent = [
+          'สัญญาเช่าพื้นที่สำนักงาน อาคารเอ็มไพร์ ชั้น 22',
+          'เลขที่สัญญา: CNT-2027-091',
+          'คู่สัญญา: บริษัท เอ็มไพร์ เรียลเอสเตท จำกัด',
+          'มูลค่าสัญญา: 2,880,000 บาท',
+          'ระยะเวลาสัญญา: 2027-01-15 ถึง 2029-01-14',
+          'เงื่อนไขสำคัญ: สัญญาเช่า 2 ปี ค่าเช่า 120,000 บาท/เดือน เงินมัดจำ 3 เดือน มีค่าปรับกรณีส่งมอบพื้นที่คืนล่าช้า'
+        ].join('\n');
+      }
+      const sampleFile = new File([sampleContent], sampleName, { type: 'text/plain;charset=utf-8' });
+      selectedUploadFile = sampleFile;
+      await analyzeFileWithBackend(sampleFile);
+    }
+
+    function populateExtractForm(data) {
+      document.getElementById('extract-empty-state').classList.add('hidden');
+      document.getElementById('extract-result-panel').classList.remove('hidden');
+      document.getElementById('extract-source-label').textContent = `ดึงข้อมูลจาก: ${data.sourceName}`;
+      document.getElementById('ext-title').value = data.title;
+      document.getElementById('ext-code').value = data.code;
+      document.getElementById('ext-category').value = data.category;
+      document.getElementById('ext-party').value = data.party;
+      document.getElementById('ext-value').value = data.value;
+      document.getElementById('ext-start').value = data.startDate;
+      document.getElementById('ext-end').value = data.endDate;
+      document.getElementById('ext-summary').value = data.summary;
+      setExtractView(currentExtractMode);
+    }
+
+    function getFormExtractData() {
+      return {
+        title: document.getElementById('ext-title').value.trim(),
+        code: document.getElementById('ext-code').value.trim(),
+        category: document.getElementById('ext-category').value,
+        party: document.getElementById('ext-party').value.trim(),
+        value: Number(document.getElementById('ext-value').value) || 0,
+        startDate: document.getElementById('ext-start').value,
+        endDate: document.getElementById('ext-end').value,
+        summary: document.getElementById('ext-summary').value.trim()
+      };
+    }
+
+    function setExtractView(mode) {
+      currentExtractMode = mode;
+      ['form', 'json', 'csv', 'md'].forEach(m => {
+        document.getElementById('ext-tab-' + m).className = m === mode
+          ? 'px-3 py-1 rounded-md text-xs font-bold bg-white text-[#0c2340] shadow-sm'
+          : 'px-3 py-1 rounded-md text-xs font-bold text-slate-600';
+      });
+      const formDiv = document.getElementById('extract-view-form');
+      const codeDiv = document.getElementById('extract-view-code');
+      if (mode === 'form') {
+        formDiv.classList.remove('hidden');
+        codeDiv.classList.add('hidden');
+      } else {
+        formDiv.classList.add('hidden');
+        codeDiv.classList.remove('hidden');
+        document.getElementById('extract-code-output').textContent = buildConvertedString(mode);
+      }
+    }
+
+    function buildConvertedString(mode) {
+      const d = getFormExtractData();
+      if (mode === 'json') return JSON.stringify(d, null, 2);
+      if (mode === 'csv') return `code,title,category,party,value,startDate,endDate,summary\n"${d.code}","${d.title}","${d.category}","${d.party}",${d.value},"${d.startDate}","${d.endDate}","${d.summary.replace(/"/g, '""')}"`;
+      return `# ${d.title}\n- **รหัสสัญญา:** ${d.code}\n- **ประเภท:** ${d.category}\n- **คู่สัญญา:** ${d.party}\n- **มูลค่า:** ${formatCurrency(d.value)}\n- **ระยะเวลา:** ${d.startDate} ถึง ${d.endDate}\n\n## สรุปเงื่อนไขสำคัญ\n${d.summary}`;
+    }
+
+    function downloadConvertedFile() {
+      const mode = currentExtractMode === 'form' ? 'json' : currentExtractMode;
+      const content = buildConvertedString(mode);
+      const ext = mode === 'md' ? 'md' : mode;
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${document.getElementById('ext-code').value || 'contract'}.${ext}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`ดาวน์โหลดไฟล์ .${ext} เรียบร้อยแล้ว`);
+    }
+
+    function copyConvertedOutput() {
+      const mode = currentExtractMode === 'form' ? 'json' : currentExtractMode;
+      const text = buildConvertedString(mode);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('คัดลอกข้อมูลแล้ว'));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('คัดลอกข้อมูลแล้ว');
+      }
+    }
+
+    async function saveExtractedToRepo() {
+      const d = getFormExtractData();
+      if (!d.title || !d.party) {
+        showToast('กรุณาระบุชื่อสัญญาและคู่สัญญา', 'error');
+        return;
+      }
+      const riskScore = extractedDraft ? extractedDraft.riskScore : 45;
+      const riskLevel = riskScore >= 70 ? 'high' : riskScore >= 40 ? 'medium' : 'low';
+      const status = daysUntil(d.endDate) <= 60 ? 'expiring' : 'active';
+      const clauses = extractedDraft ? extractedDraft.clauses : [];
+
+      if (supabaseClient && currentUser) {
+        let fileUrl = '';
+        if (selectedUploadFile) {
+          const safeName = `${currentUser.id}/${Date.now()}_${selectedUploadFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+          const { data: upData } = await supabaseClient.storage.from('contract-files').upload(safeName, selectedUploadFile);
+          if (upData && upData.path) fileUrl = upData.path;
+        }
+        const { data: inserted, error } = await supabaseClient.from('contracts').insert([{
+          user_id: currentUser.id,
+          code: d.code || `CNT-${Date.now().toString().slice(-4)}`,
+          title: d.title,
+          category: d.category,
+          party: d.party,
+          value: d.value,
+          start_date: d.startDate,
+          end_date: d.endDate,
+          status,
+          summary: d.summary,
+          risk_score: riskScore,
+          risk_level: riskLevel,
+          clauses,
+          alert_acknowledged: false,
+          file_url: fileUrl
+        }]).select().single();
+
+        if (error) {
+          showToast('บันทึกไม่สำเร็จ: ' + error.message, 'error');
+          return;
+        }
+        selectedUploadFile = null;
+        await loadContractsFromSupabase();
+        selectedRiskContractId = inserted.id;
+        showToast('บันทึกลงฐานข้อมูล Supabase สำเร็จ');
+        switchTab('risk');
+        return;
+      }
+
+      const newId = 'c' + Date.now();
+      contracts.unshift({ id: newId, ...d, status, riskScore, riskLevel, clauses });
+      selectedRiskContractId = newId;
+      updateGlobalBadges();
+      showToast('บันทึกสัญญาลงคลังเรียบร้อย กำลังเปิดผลวิเคราะห์ความเสี่ยง');
+      switchTab('risk');
+    }
+
+    function renderRiskView() {
+      const filter = document.getElementById('risk-filter-level').value;
+      const list = contracts.filter(c => filter === 'all' || c.riskLevel === filter);
+      document.getElementById('risk-contract-list').innerHTML = list.map(c => `
+        <button type="button" onclick="selectRiskContract('${c.id}')" class="w-full text-left p-3 rounded-lg border transition-all ${c.id === selectedRiskContractId ? 'border-[#0c2340] bg-slate-100/80' : 'border-slate-200 hover:bg-slate-50'}">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-[11px] font-mono text-slate-600 font-semibold">${c.code}</span>
+            ${riskBadgeHtml(c.riskLevel)}
+          </div>
+          <div class="text-xs font-bold text-[#0c2340] line-clamp-1">${c.title}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5 truncate">${c.party}</div>
+        </button>
+      `).join('') || '<div class="text-xs text-slate-400 text-center py-8">ไม่พบสัญญาในระดับความเสี่ยงนี้</div>';
+
+      const selected = contracts.find(c => c.id === selectedRiskContractId) || list[0];
+      if (!selected) {
+        document.getElementById('risk-detail-code').textContent = '-';
+        document.getElementById('risk-detail-badge').innerHTML = '';
+        document.getElementById('risk-detail-title').textContent = 'ไม่มีรายการสัญญาในระบบ';
+        document.getElementById('risk-detail-party').textContent = 'อัปโหลดสัญญาใหม่หรือเพิ่มข้อมูลตัวอย่างในหน้าคลังเอกสาร';
+        document.getElementById('risk-detail-score').textContent = '0/100';
+        document.getElementById('risk-clauses-list').innerHTML = '<div class="text-xs text-slate-400 text-center py-6">ไม่มีข้อกำหนดที่ตรวจพบ</div>';
+        return;
+      }
+      selectedRiskContractId = selected.id;
+
+      document.getElementById('risk-detail-code').textContent = selected.code;
+      document.getElementById('risk-detail-badge').innerHTML = riskBadgeHtml(selected.riskLevel);
+      document.getElementById('risk-detail-title').textContent = selected.title;
+      document.getElementById('risk-detail-party').textContent = `${selected.party} • มูลค่า ${formatCurrency(selected.value)}`;
+      document.getElementById('risk-detail-score').textContent = `${selected.riskScore}/100`;
+
+      document.getElementById('risk-clauses-list').innerHTML = selected.clauses.map(cl => `
+        <div class="p-4 rounded-lg border ${cl.resolved ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50'}">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="text-xs font-extrabold text-[#0c2340]">${cl.title}</div>
+            <div class="flex items-center gap-2">
+              ${riskBadgeHtml(cl.severity)}
+              <button type="button" onclick="toggleClauseResolved('${selected.id}', '${cl.id}')" class="text-[11px] font-bold px-2.5 py-1 rounded border ${cl.resolved ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${cl.resolved ? 'ตรวจสอบแล้ว' : 'ทำเครื่องหมายว่าแก้ไขแล้ว'}</button>
+            </div>
+          </div>
+          <div class="text-xs text-slate-700 bg-white p-2.5 rounded border border-slate-200 mb-2">"${cl.excerpt}"</div>
+          <div class="text-xs text-[#0c2340] font-semibold flex items-start gap-1.5"><i data-lucide="sparkles" class="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-600"></i><span>คำแนะนำ AI: ${cl.suggestion}</span></div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function selectRiskContract(id) { selectedRiskContractId = id; renderRiskView(); }
+
+    async function toggleClauseResolved(contractId, clauseId) {
+      const c = contracts.find(x => x.id === contractId);
+      if (!c) return;
+      const cl = c.clauses.find(x => x.id === clauseId);
+      if (!cl) return;
+      cl.resolved = !cl.resolved;
+      const unresolvedHigh = c.clauses.filter(x => !x.resolved && x.severity === 'high').length;
+      if (unresolvedHigh === 0 && c.riskLevel === 'high') {
+        c.riskScore = Math.max(25, c.riskScore - 35);
+        c.riskLevel = c.riskScore >= 40 ? 'medium' : 'low';
+      }
+      if (supabaseClient && currentUser) {
+        await supabaseClient.from('contracts').update({
+          clauses: c.clauses,
+          risk_score: c.riskScore,
+          risk_level: c.riskLevel
+        }).eq('id', contractId);
+      }
+      updateGlobalBadges();
+      renderRiskView();
+      showToast(cl.resolved ? 'บันทึกสถานะตรวจสอบข้อกำหนดแล้ว' : 'เปิดสถานะรอตรวจสอบอีกครั้ง', 'info');
+    }
+
+    function rescanSelectedRisk() {
+      const c = contracts.find(x => x.id === selectedRiskContractId);
+      if (c) showToast(`AI สแกนสัญญา ${c.code} ซ้ำเรียบร้อย ไม่พบความเสี่ยงเพิ่มเติม`, 'info');
+    }
+
+    function renderAlertsView() {
+      const filter = document.getElementById('alert-filter-status').value;
+      const items = contracts
+        .map(c => ({ ...c, days: daysUntil(c.endDate), ack: acknowledgedAlerts.has(c.id) }))
+        .filter(c => c.days <= 180)
+        .filter(c => filter === 'all' || (filter === 'pending' ? !c.ack : c.ack))
+        .sort((a, b) => a.days - b.days);
+
+      document.getElementById('alerts-list').innerHTML = items.length ? items.map(c => `
+        <div class="p-4 rounded-lg border ${c.ack ? 'border-slate-200 bg-slate-50 opacity-75' : 'border-amber-300 bg-amber-50/40'} flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-semibold">${c.code}</span>
+              <span class="text-xs font-bold ${c.days <= 30 ? 'text-rose-700' : 'text-amber-700'}">ครบกำหนดในอีก ${c.days} วัน (${c.endDate})</span>
+            </div>
+            <div class="text-sm font-extrabold text-[#0c2340]">${c.title}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${c.party}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="openContractModal('${c.id}')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">ดูสัญญา</button>
+            <button type="button" onclick="toggleAcknowledgeAlert('${c.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${c.ack ? 'bg-slate-200 text-slate-700' : 'bg-[#0c2340] hover:bg-[#13325b] text-white'}">${c.ack ? 'รับทราบแล้ว' : 'รับทราบแจ้งเตือน'}</button>
+          </div>
+        </div>
+      `).join('') : '<div class="text-xs text-slate-400 text-center py-10">ไม่มีรายการแจ้งเตือนในหมวดนี้</div>';
+    }
+
+    async function toggleAcknowledgeAlert(id) {
+      const nextAck = !acknowledgedAlerts.has(id);
+      if (nextAck) acknowledgedAlerts.add(id);
+      else acknowledgedAlerts.delete(id);
+      if (supabaseClient && currentUser) {
+        await supabaseClient.from('contracts').update({ alert_acknowledged: nextAck }).eq('id', id);
+      }
+      updateGlobalBadges();
+      renderAlertsView();
+      showToast('อัปเดตสถานะการแจ้งเตือนแล้ว');
+    }
+
+    function saveAlertSettings() { showToast('บันทึกการตั้งค่าแจ้งเตือนอัตโนมัติแล้ว', 'info'); }
+
+    function sendTestNotification() {
+      const channels = [];
+      if (document.getElementById('chan-email').checked) channels.push('Email');
+      if (document.getElementById('chan-line').checked) channels.push('LINE Notify');
+      if (document.getElementById('chan-cal').checked) channels.push('Calendar');
+      showToast(`ส่งการแจ้งเตือนทดสอบไปยัง ${channels.join(', ') || 'ระบบภายใน'} สำเร็จ`);
+    }
+
+    function renderRepository() {
+      const categories = ['all', 'บริการ IT', 'จัดซื้อจัดจ้าง', 'เช่าพื้นที่', 'NDA / ความลับ', 'พันธมิตรธุรกิจ'];
+      document.getElementById('repo-category-pills').innerHTML = categories.map(cat => `
+        <button type="button" onclick="setRepoCategory('${cat}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${selectedRepoCategory === cat ? 'bg-[#0c2340] text-amber-300' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${cat === 'all' ? 'ทั้งหมด' : cat}</button>
+      `).join('');
+
+      const statusFilter = document.getElementById('repo-status-filter').value;
+      const filtered = contracts.filter(c =>
+        (selectedRepoCategory === 'all' || c.category === selectedRepoCategory) &&
+        (statusFilter === 'all' || c.status === statusFilter)
+      );
+
+      document.getElementById('repo-table-body').innerHTML = filtered.map(c => `
+        <tr class="hover:bg-slate-50 transition-colors">
+          <td class="py-3 px-3"><div class="font-bold text-[#0c2340] text-xs sm:text-sm">${c.title}</div><div class="text-[11px] text-slate-500 font-mono">${c.code} • ${statusBadgeHtml(c.status)}</div></td>
+          <td class="py-3 px-3 text-xs text-slate-600">${c.category}</td>
+          <td class="py-3 px-3 text-xs text-slate-700">${c.party}</td>
+          <td class="py-3 px-3 text-xs text-slate-600 font-mono">${c.endDate}</td>
+          <td class="py-3 px-3 text-xs font-bold text-slate-800 text-right">${formatCurrency(c.value)}</td>
+          <td class="py-3 px-3">${riskBadgeHtml(c.riskLevel)}</td>
+          <td class="py-3 px-3 text-right">
+            <div class="inline-flex items-center justify-end gap-1.5">
+              <button type="button" onclick="openContractModal('${c.id}')" class="px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100 text-xs font-bold text-[#0c2340]">เปิดดู</button>
+              <button type="button" onclick="deleteContract('${c.id}')" title="ลบสัญญา" class="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition-colors"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>ลบ</span></button>
+            </div>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" class="py-8 text-center text-xs text-slate-400">ไม่พบเอกสารในหมวดหมู่นี้</td></tr>';
+      lucide.createIcons();
+    }
+
+    async function deleteContract(id) {
+      const target = contracts.find(c => c.id === id);
+      if (!target) return;
+      if (!confirm(`ต้องการลบสัญญา "${target.title}" (${target.code}) ออกจากระบบใช่หรือไม่?`)) return;
+
+      if (supabaseClient && currentUser) {
+        const { error } = await supabaseClient.from('contracts').delete().eq('id', id);
+        if (error) {
+          showToast('ลบสัญญาไม่สำเร็จ: ' + error.message, 'error');
+          return;
+        }
+        if (target.fileUrl) {
+          await supabaseClient.storage.from('contract-files').remove([target.fileUrl]);
+        }
+        await loadContractsFromSupabase();
+        showToast(`ลบสัญญา ${target.code} ออกจาก Supabase เรียบร้อยแล้ว`);
+        return;
+      }
+
+      contracts = contracts.filter(c => c.id !== id);
+      acknowledgedAlerts.delete(id);
+      if (selectedRiskContractId === id) {
+        selectedRiskContractId = contracts[0] ? contracts[0].id : null;
+      }
+      updateGlobalBadges();
+      renderRepository();
+      if (activeTab === 'dashboard') renderDashboard();
+      if (activeTab === 'risk') renderRiskView();
+      if (activeTab === 'alerts') renderAlertsView();
+      if (activeTab === 'search') renderSearch();
+      showToast(`ลบสัญญา ${target.code} เรียบร้อยแล้ว`);
+    }
+
+    async function seedSampleContractsToSupabase() {
+      const btn = document.getElementById('btn-seed-supabase');
+      if (!supabaseClient || !currentUser) {
+        showToast('กรุณาเข้าสู่ระบบ (Google หรืออีเมล) ก่อนเพิ่มข้อมูลตัวอย่างลง Supabase', 'info');
+        openAuthModal();
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-60', 'cursor-not-allowed');
+      }
+
+      try {
+        const rows = SAMPLE_CONTRACTS_TEMPLATE.map(c => ({
+          user_id: currentUser.id,
+          code: c.code,
+          title: c.title,
+          category: c.category,
+          party: c.party,
+          value: c.value,
+          start_date: c.startDate,
+          end_date: c.endDate,
+          status: c.status,
+          summary: c.summary,
+          risk_score: c.riskScore,
+          risk_level: c.riskLevel,
+          clauses: c.clauses,
+          alert_acknowledged: false,
+          file_url: ''
+        }));
+
+        const { error } = await supabaseClient.from('contracts').insert(rows);
+        if (error) {
+          showToast('เพิ่มข้อมูลตัวอย่างลง Supabase ไม่สำเร็จ: ' + error.message, 'error');
+          return;
+        }
+
+        await loadContractsFromSupabase();
+        showToast(`เพิ่มข้อมูลตัวอย่าง ${rows.length} สัญญาลง Supabase สำเร็จ`);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-60', 'cursor-not-allowed');
+        }
+      }
+    }
+
+    function setRepoCategory(cat) { selectedRepoCategory = cat; renderRepository(); }
+
+    function handleQuickSearch(e) {
+      e.preventDefault();
+      document.getElementById('search-query-input').value = document.getElementById('global-search-input').value;
+      switchTab('search');
+    }
+
+    function renderSearch() {
+      const q = document.getElementById('search-query-input').value.trim().toLowerCase();
+      const cat = document.getElementById('search-cat-filter').value;
+      const risk = document.getElementById('search-risk-filter').value;
+
+      const results = contracts.filter(c => {
+        if ((cat !== 'all' && c.category !== cat) || (risk !== 'all' && c.riskLevel !== risk)) return false;
+        if (!q) return true;
+        const hay = `${c.code} ${c.title} ${c.party} ${c.category} ${c.summary} ${c.clauses.map(cl => cl.title + ' ' + cl.excerpt).join(' ')}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      document.getElementById('search-result-count').textContent = `พบ ${results.length} รายการ${q ? ` สำหรับ "${q}"` : ''}`;
+      document.getElementById('search-results-list').innerHTML = results.map(c => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm hover:border-[#0c2340] transition-colors flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1.5"><span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${c.code}</span>${riskBadgeHtml(c.riskLevel)}</div>
+            <h3 class="text-sm font-extrabold text-[#0c2340]">${c.title}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">${c.party} • ${c.category}</p>
+            <p class="text-xs text-slate-600 mt-2.5 line-clamp-2">${c.summary}</p>
+          </div>
+          <div class="flex items-center justify-between pt-3 mt-3 border-t border-slate-100 text-xs">
+            <span class="text-slate-500">หมดอายุ: <strong class="text-slate-700">${c.endDate}</strong></span>
+            <button type="button" onclick="openContractModal('${c.id}')" class="font-bold text-[#0c2340] hover:underline">ดูรายละเอียด &rarr;</button>
+          </div>
+        </div>
+      `).join('') || '<div class="md:col-span-2 bg-white rounded-xl border border-slate-200 p-10 text-center text-xs text-slate-400">ไม่พบสัญญาที่ตรงกับเงื่อนไขการค้นหา</div>';
+    }
+
+    function resetSearchFilters() {
+      document.getElementById('search-query-input').value = '';
+      document.getElementById('search-cat-filter').value = 'all';
+      document.getElementById('search-risk-filter').value = 'all';
+      renderSearch();
+    }
+
+    function openContractModal(id) {
+      const c = contracts.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('modal-code').textContent = `${c.code} • ${c.category}`;
+      document.getElementById('modal-title').textContent = c.title;
+      document.getElementById('modal-body').innerHTML = `
+        <div class="grid grid-cols-2 gap-3 bg-slate-50 p-4 rounded-lg border border-slate-200 text-xs">
+          <div><span class="text-slate-500">คู่สัญญา:</span> <div class="font-bold text-[#0c2340] mt-0.5">${c.party}</div></div>
+          <div><span class="text-slate-500">มูลค่าสัญญา:</span> <div class="font-bold text-[#0c2340] mt-0.5">${formatCurrency(c.value)}</div></div>
+          <div><span class="text-slate-500">วันที่มีผล:</span> <div class="font-bold text-[#0c2340] mt-0.5">${c.startDate}</div></div>
+          <div><span class="text-slate-500">วันหมดอายุ:</span> <div class="font-bold text-[#0c2340] mt-0.5">${c.endDate}</div></div>
+        </div>
+        <div><div class="text-xs font-bold text-slate-700 mb-1">สรุปสาระสำคัญ</div><p class="text-xs text-slate-600 leading-relaxed">${c.summary}</p></div>
+        <div class="flex items-center justify-between p-3 rounded-lg border border-slate-200">
+          <span class="text-xs font-bold text-slate-700">ผลการประเมินความเสี่ยง AI</span>
+          <div class="flex items-center gap-2"><span class="text-xs font-extrabold text-[#0c2340]">${c.riskScore}/100</span>${riskBadgeHtml(c.riskLevel)}</div>
+        </div>
+      `;
+      document.getElementById('modal-go-risk-btn').onclick = () => {
+        closeModal();
+        selectedRiskContractId = c.id;
+        switchTab('risk');
+      };
+      const modal = document.getElementById('contract-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('contract-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // --- Supabase Auth Configuration ---
+    // นำ URL และ Anon Key จากโปรเจค Supabase ของคุณมาใส่ที่นี่เพื่อเปิดใช้งาน Google Login จริง
+    const SUPABASE_URL = 'https://jferilubxtjxxyfrnzjz.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpmZXJpbHVieHRqeHh5ZnJuemp6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMzUxOTEsImV4cCI6MjExMjgxMTE5MX0.lehZOp8noBwzdY1--i-Sy39seN3B3Hc8ekoE8pmQLmc';
+    let supabaseClient = null;
+    let currentUser = null;
+
+    function initSupabaseAuth() {
+      if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        supabaseClient.auth.getSession().then(({ data }) => {
+          if (data && data.session && data.session.user) {
+            setAuthenticatedUser(data.session.user);
+            enterWorkspace('dashboard');
+          }
+        });
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+          if (session && session.user) {
+            setAuthenticatedUser(session.user);
+            if (event === 'SIGNED_IN') {
+              closeAuthModal();
+              enterWorkspace('dashboard');
+            }
+          }
+        });
+      }
+    }
+
+    async function loadContractsFromSupabase() {
+      if (!supabaseClient || !currentUser) return;
+      const { data, error } = await supabaseClient
+        .from('contracts')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) {
+        showToast('โหลดข้อมูลจากฐานข้อมูลไม่สำเร็จ: ' + error.message, 'error');
+        return;
+      }
+      if (Array.isArray(data)) {
+        acknowledgedAlerts = new Set();
+        contracts = data.map(row => {
+          if (row.alert_acknowledged) acknowledgedAlerts.add(row.id);
+          return {
+            id: row.id,
+            code: row.code,
+            title: row.title,
+            category: row.category,
+            party: row.party,
+            value: Number(row.value) || 0,
+            startDate: row.start_date,
+            endDate: row.end_date,
+            status: row.status,
+            riskScore: row.risk_score,
+            riskLevel: row.risk_level,
+            summary: row.summary || '',
+            clauses: Array.isArray(row.clauses) ? row.clauses : [],
+            fileUrl: row.file_url || ''
+          };
+        });
+        selectedRiskContractId = contracts[0] ? contracts[0].id : null;
+        updateGlobalBadges();
+        if (activeTab === 'dashboard') renderDashboard();
+        if (activeTab === 'risk') renderRiskView();
+        if (activeTab === 'alerts') renderAlertsView();
+        if (activeTab === 'repository') renderRepository();
+        if (activeTab === 'search') renderSearch();
+      }
+    }
+
+    function setAuthenticatedUser(user) {
+      currentUser = user;
+      const name = (user.user_metadata && user.user_metadata.full_name) || user.email || 'ผู้ใช้งาน';
+      const email = user.email || 'demo@smartcontract.ai';
+      document.getElementById('user-display-name').textContent = name;
+      document.getElementById('user-display-email').textContent = email;
+      document.getElementById('user-avatar').textContent = name.charAt(0).toUpperCase();
+      if (supabaseClient && user.id) {
+        loadContractsFromSupabase();
+      }
+    }
+
+    let emailAuthMode = 'login';
+
+    function setAuthStatus(message, type = 'error') {
+      const el = document.getElementById('auth-status-msg');
+      if (!el) return;
+      if (!message) {
+        el.classList.add('hidden');
+        el.textContent = '';
+        return;
+      }
+      const styles = {
+        error: 'bg-rose-50 text-rose-800 border border-rose-200',
+        success: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+        info: 'bg-amber-50 text-amber-900 border border-amber-200'
+      };
+      el.className = `mb-4 p-3 rounded-xl text-xs font-semibold leading-relaxed ${styles[type] || styles.info}`;
+      el.textContent = message;
+      el.classList.remove('hidden');
+    }
+
+    function setEmailAuthMode(mode) {
+      emailAuthMode = mode === 'signup' ? 'signup' : 'login';
+      const isSignup = emailAuthMode === 'signup';
+      document.getElementById('auth-tab-login').className = !isSignup
+        ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-[#0c2340] shadow-sm transition-colors'
+        : 'py-1.5 rounded-lg text-xs font-bold text-slate-600 transition-colors';
+      document.getElementById('auth-tab-signup').className = isSignup
+        ? 'py-1.5 rounded-lg text-xs font-bold bg-white text-[#0c2340] shadow-sm transition-colors'
+        : 'py-1.5 rounded-lg text-xs font-bold text-slate-600 transition-colors';
+      document.getElementById('auth-fullname-wrap').classList.toggle('hidden', !isSignup);
+      document.getElementById('auth-password-hint').classList.toggle('hidden', !isSignup);
+      document.getElementById('auth-submit-btn').textContent = isSignup ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ';
+      document.getElementById('auth-modal-title').textContent = isSignup ? 'สมัครสมาชิกใหม่' : 'เข้าสู่ระบบ';
+      setAuthStatus('');
+    }
+
+    function toggleEmailForm(showEmail, mode = 'login') {
+      document.getElementById('auth-choice-view').classList.toggle('hidden', showEmail);
+      document.getElementById('auth-email-view').classList.toggle('hidden', !showEmail);
+      if (showEmail) {
+        setEmailAuthMode(mode);
+      } else {
+        document.getElementById('auth-modal-title').textContent = 'เข้าสู่ระบบ';
+        setAuthStatus('');
+      }
+    }
+
+    function openAuthModal() {
+      toggleEmailForm(false);
+      setAuthStatus('');
+      const modal = document.getElementById('auth-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeAuthModal() {
+      const modal = document.getElementById('auth-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      setAuthStatus('');
+    }
+
+    async function signInWithGoogle() {
+      setAuthStatus('');
+      if (supabaseClient) {
+        try {
+          const settingsRes = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+            headers: { apikey: SUPABASE_ANON_KEY }
+          });
+          if (settingsRes.ok) {
+            const settings = await settingsRes.json();
+            if (!settings.external || !settings.external.google) {
+              setAuthStatus(
+                'Google Login ยังไม่ได้เปิดใช้งานในโปรเจกต์ Supabase นี้ (ไปเปิดได้ที่ Supabase Dashboard → Authentication → Providers → Google) — สามารถใช้ "สมัครสมาชิก/เข้าสู่ระบบด้วยอีเมล" ด้านล่างได้ทันทีครับ',
+                'info'
+              );
+              return;
+            }
+          }
+        } catch (_e) {
+          // Proceed to OAuth if settings check cannot run
+        }
+
+        const { error } = await supabaseClient.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: window.location.origin + window.location.pathname }
+        });
+        if (error) {
+          setAuthStatus('เกิดข้อผิดพลาดในการเชื่อมต่อ Google: ' + error.message, 'error');
+          showToast('เกิดข้อผิดพลาดในการเชื่อมต่อ Google: ' + error.message, 'error');
+        }
+        return;
+      }
+      setAuthenticatedUser({
+        email: 'user@smartcontract.ai',
+        user_metadata: { full_name: 'บัญชี Google' }
+      });
+      closeAuthModal();
+      enterWorkspace('dashboard');
+      showToast('เข้าสู่ระบบด้วย Google สำเร็จ');
+    }
+
+    async function handleEmailAuth(e) {
+      e.preventDefault();
+      setAuthStatus('');
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const fullName = (document.getElementById('auth-fullname').value || '').trim();
+      const submitBtn = document.getElementById('auth-submit-btn');
+
+      if (!supabaseClient) {
+        setAuthenticatedUser({ email, user_metadata: { full_name: fullName || email.split('@')[0] } });
+        closeAuthModal();
+        enterWorkspace('dashboard');
+        showToast('เข้าสู่ระบบสำเร็จ');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-60');
+
+      try {
+        if (emailAuthMode === 'signup') {
+          const { data, error } = await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: {
+              data: { full_name: fullName || email.split('@')[0] },
+              emailRedirectTo: window.location.origin + window.location.pathname
+            }
+          });
+          if (error) {
+            setAuthStatus('สมัครสมาชิกไม่สำเร็จ: ' + error.message, 'error');
+            return;
+          }
+          if (data.session && data.user) {
+            setAuthenticatedUser(data.user);
+            closeAuthModal();
+            enterWorkspace('dashboard');
+            showToast('สมัครสมาชิกและเข้าสู่ระบบสำเร็จ');
+          } else {
+            setAuthStatus(
+              'สมัครสมาชิกสำเร็จ! กรุณาเปิดอีเมลของคุณเพื่อกดยืนยันบัญชีก่อนเข้าสู่ระบบ (หากต้องการเข้าสู่ระบบทันทีโดยไม่ต้องยืนยันอีเมล ให้ปิด "Confirm email" ใน Supabase Dashboard → Authentication → Providers → Email)',
+              'success'
+            );
+            showToast('ส่งลิงก์ยืนยันไปยังอีเมลแล้ว', 'info');
+          }
+          return;
+        }
+
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          let msg = error.message;
+          if (/invalid login credentials/i.test(msg)) {
+            msg = 'อีเมลหรือรหัสผ่านไม่ถูกต้อง (หากยังไม่มีบัญชี กรุณากดแท็บ "สมัครสมาชิกใหม่" ด้านบนก่อนครับ)';
+          } else if (/email not confirmed/i.test(msg)) {
+            msg = 'บัญชีนี้ยังไม่ได้ยืนยันอีเมล กรุณาตรวจสอบกล่องจดหมายเพื่อกดลิงก์ยืนยันก่อนเข้าสู่ระบบ';
+          }
+          setAuthStatus(msg, 'error');
+          showToast('เข้าสู่ระบบไม่สำเร็จ', 'error');
+          return;
+        }
+        if (data.user) setAuthenticatedUser(data.user);
+        closeAuthModal();
+        enterWorkspace('dashboard');
+        showToast('เข้าสู่ระบบสำเร็จ');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-60');
+      }
+    }
+
+    async function signOutUser() {
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      currentUser = null;
+      contracts = [];
+      acknowledgedAlerts = new Set();
+      selectedRiskContractId = null;
+      updateGlobalBadges();
+      exitToLanding();
+      showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      updateGlobalBadges();
+      initSupabaseAuth();
+
+      const dropzone = document.getElementById('dropzone');
+      if (dropzone) {
+        ['dragenter', 'dragover'].forEach(evt => {
+          dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-[#0c2340]', 'bg-slate-50');
+          });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+          dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-[#0c2340]', 'bg-slate-50');
+          });
+        });
+        dropzone.addEventListener('drop', (e) => {
+          const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) {
+            selectedUploadFile = file;
+            analyzeFileWithBackend(file);
+          }
+        });
+      }
+    });
+  </script>
+</body>
+</html>
