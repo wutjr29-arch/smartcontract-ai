@@ -2,6 +2,8 @@ import io
 import json
 import os
 import re
+import xml.etree.ElementTree as ET
+import zipfile
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -12,16 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pypdf import PdfReader
 
-load_dotenv()
-
 BASE_DIR = Path(__file__).resolve().parent
-
-
-def get_gemini_config() -> tuple[str, str]:
-    load_dotenv(BASE_DIR / ".env", override=True)
-    api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
-    return api_key, model
 
 VALID_CATEGORIES = [
     "บริการ IT",
@@ -31,10 +24,29 @@ VALID_CATEGORIES = [
     "พันธมิตรธุรกิจ",
 ]
 
+CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+THAI_MONTHS = {
+    "มกราคม": 1, "ม.ค.": 1, "มค": 1,
+    "กุมภาพันธ์": 2, "ก.พ.": 2, "กพ": 2,
+    "มีนาคม": 3, "มี.ค.": 3, "มีค": 3,
+    "เมษายน": 4, "เม.ย.": 4, "เมย": 4,
+    "พฤษภาคม": 5, "พ.ค.": 5, "พค": 5,
+    "มิถุนายน": 6, "มิ.ย.": 6, "มิย": 6,
+    "กรกฎาคม": 7, "ก.ค.": 7, "กค": 7,
+    "สิงหาคม": 8, "ส.ค.": 8, "สค": 8,
+    "กันยายน": 9, "ก.ย.": 9, "กย": 9,
+    "ตุลาคม": 10, "ต.ค.": 10, "ตค": 10,
+    "พฤศจิกายน": 11, "พ.ย.": 11, "พย": 11,
+    "ธันวาคม": 12, "ธ.ค.": 12, "ธค": 12,
+}
+
+THAI_DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+
 app = FastAPI(
     title="SmartContract AI Backend",
     description="FastAPI backend for contract text extraction and AI risk analysis",
-    version="1.0.0",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -46,22 +58,28 @@ app.add_middleware(
 )
 
 
+def get_gemini_config() -> tuple[str, str]:
+    load_dotenv(BASE_DIR / ".env", override=True)
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    return api_key, model
+
+
 def has_gemini_key() -> bool:
     api_key, _ = get_gemini_config()
     return bool(api_key and api_key != "your_gemini_api_key_here")
 
 
-CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
-
-
 def sanitize_text(value: Any) -> str:
     if value is None:
         return ""
-    text = str(value)
-    text = text.replace("\x00", "")
+    text = str(value).replace("\x00", "")
     text = CONTROL_CHARS_RE.sub("", text)
-    # Remove lone UTF-16 surrogates if any
     return text.encode("utf-8", errors="ignore").decode("utf-8")
+
+
+def normalize_thai_digits(text: str) -> str:
+    return text.translate(THAI_DIGITS)
 
 
 def extract_text_from_file(filename: str, content: bytes) -> str:
@@ -75,6 +93,22 @@ def extract_text_from_file(filename: str, content: bytes) -> str:
                 pages_text.append(text.strip())
         return "\n\n".join(pages_text).strip()
 
+    if ext == ".docx":
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as zf:
+                xml_bytes = zf.read("word/document.xml")
+            root = ET.fromstring(xml_bytes)
+            ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+            paragraphs = []
+            for p in root.findall(".//w:p", ns):
+                runs = [t.text for t in p.findall(".//w:t", ns) if t.text]
+                line = "".join(runs).strip()
+                if line:
+                    paragraphs.append(line)
+            return sanitize_text("\n".join(paragraphs)).strip()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"ไม่สามารถอ่านไฟล์ .docx ได้: {exc}")
+
     if ext == ".txt":
         for encoding in ("utf-8-sig", "utf-8", "cp874", "latin-1"):
             try:
@@ -85,8 +119,221 @@ def extract_text_from_file(filename: str, content: bytes) -> str:
 
     raise HTTPException(
         status_code=400,
-        detail="รองรับเฉพาะไฟล์ .pdf และ .txt สำหรับการวิเคราะห์ด้วย Backend API",
+        detail="รองรับไฟล์ .pdf, .docx และ .txt สำหรับการวิเคราะห์ด้วย Backend API",
     )
+
+
+def _to_ce_year(year: int) -> int:
+    if year > 2400:
+        return year - 543
+    if year < 100:
+        return 2000 + year if year < 50 else 1900 + year
+    return year
+
+
+def _safe_date(year: int, month: int, day: int) -> date | None:
+    try:
+        y = _to_ce_year(year)
+        if 1990 <= y <= 2100:
+            return date(y, month, day)
+    except ValueError:
+        return None
+    return None
+
+
+def _add_months(d: date, months: int) -> date:
+    total = (d.year * 12 + (d.month - 1)) + months
+    y, m = divmod(total, 12)
+    m += 1
+    for day in (d.day, 28):
+        try:
+            return date(y, m, day) - timedelta(days=1)
+        except ValueError:
+            continue
+    return d + timedelta(days=30 * months)
+
+
+def extract_dates_from_text(text: str) -> tuple[str, str, int | None]:
+    """Extract (start_date_iso, end_date_iso, duration_months) from Thai/English contract text."""
+    norm = normalize_thai_digits(text)
+    month_pattern = "|".join(re.escape(m) for m in sorted(THAI_MONTHS.keys(), key=len, reverse=True))
+    thai_date_re = re.compile(rf"(\d{{1,2}})\s*({month_pattern})\s*(?:พ\.?\s*ศ\.?\s*)?(\d{{4}})")
+    iso_date_re = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
+    slash_date_re = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
+
+    found_dates: list[tuple[int, date]] = []
+    for m in thai_date_re.finditer(norm):
+        d = _safe_date(int(m.group(3)), THAI_MONTHS[m.group(2)], int(m.group(1)))
+        if d:
+            found_dates.append((m.start(), d))
+    for m in iso_date_re.finditer(norm):
+        d = _safe_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if d:
+            found_dates.append((m.start(), d))
+    for m in slash_date_re.finditer(norm):
+        d = _safe_date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        if d:
+            found_dates.append((m.start(), d))
+
+    found_dates.sort(key=lambda x: x[0])
+
+    # Detect explicit duration (e.g. "ระยะเวลา 1 ปี", "มีกำหนด 2 ปี", "6 เดือน")
+    duration_months: int | None = None
+    dur_year = re.search(r"(?:ระยะเวลา|มีกำหนด|กำหนดเวลา|อายุสัญญา|เช่า(?:เป็นเวลา|มีกำหนด)?)\s*(?:ทั้งสิ้น|รวม)?\s*(\d+)\s*ปี", norm)
+    dur_month = re.search(r"(?:ระยะเวลา|มีกำหนด|กำหนดเวลา|อายุสัญญา|เช่า(?:เป็นเวลา|มีกำหนด)?)\s*(?:ทั้งสิ้น|รวม)?\s*(\d+)\s*เดือน", norm)
+    if dur_year:
+        duration_months = int(dur_year.group(1)) * 12
+    elif dur_month:
+        duration_months = int(dur_month.group(1))
+
+    # Look for explicit range: "ตั้งแต่วันที่ ... ถึงวันที่ ..."
+    start_dt: date | None = None
+    end_dt: date | None = None
+
+    range_keywords = ("ตั้งแต่วันที่", "มีผลตั้งแต่", "เริ่มตั้งแต่", "เริ่มวันที่")
+    end_keywords = ("ถึงวันที่", "สิ้นสุดวันที่", "หมดอายุวันที่", "จนถึงวันที่", "ครบกำหนดวันที่")
+
+    for pos, d in found_dates:
+        ctx_before = norm[max(0, pos - 35):pos]
+        if start_dt is None and any(k in ctx_before for k in range_keywords):
+            start_dt = d
+        elif end_dt is None and any(k in ctx_before for k in end_keywords):
+            end_dt = d
+
+    if start_dt is None and found_dates:
+        start_dt = found_dates[0][1]
+    if end_dt is None and len(found_dates) >= 2:
+        for _, d in found_dates[1:]:
+            if start_dt and d > start_dt:
+                end_dt = d
+                break
+
+    today = date.today()
+    if start_dt is None:
+        start_dt = today
+    if end_dt is None:
+        if duration_months:
+            end_dt = _add_months(start_dt, duration_months)
+        else:
+            end_dt = _add_months(start_dt, 12)
+    elif duration_months is None and end_dt > start_dt:
+        days_diff = (end_dt - start_dt).days
+        if days_diff >= 28:
+            duration_months = max(1, round(days_diff / 30.44))
+
+    return start_dt.isoformat(), end_dt.isoformat(), duration_months
+
+
+def extract_parties_from_text(text: str) -> str:
+    """Extract counterparty name(s) — companies or Thai individuals."""
+    cleaned = re.sub(r"[ \t]+", " ", text)
+
+    # 1. Explicit "คู่สัญญา:" label
+    label_match = re.search(r"คู่สัญญา\s*[:：]\s*([^\n]+)", cleaned)
+    if label_match:
+        val = label_match.group(1).strip(" .;,")
+        if len(val) >= 3:
+            return val[:120]
+
+    # 2. Thai companies ("บริษัท ... จำกัด" / "ห้างหุ้นส่วนจำกัด ...")
+    companies = re.findall(
+        r"((?:บริษัท|ห้างหุ้นส่วนจำกัด|ธนาคาร|มูลนิธิ|สมาคม)\s+[^\n,()]{2,80}?(?:จำกัด(?:\s*\(มหาชน\))?|มหาชน))",
+        cleaned,
+    )
+    unique_companies = []
+    for c in companies:
+        c_clean = re.sub(r"\s+", " ", c).strip()
+        if c_clean not in unique_companies:
+            unique_companies.append(c_clean)
+    if unique_companies:
+        return " / ".join(unique_companies[:2])[:140]
+
+    # 3. Thai individuals ("นาย/นาง/นางสาว ชื่อ นามสกุล")
+    people = re.findall(
+        r"((?:นาย|นางสาว|นาง|ดร\.|ผศ\.|รศ\.|ศ\.)\s*[ก-๙a-zA-Z]{2,30}(?:\s+[ก-๙a-zA-Z]{2,35})?)",
+        cleaned,
+    )
+    unique_people = []
+    for p in people:
+        p_clean = re.sub(r"\s+", " ", p).strip()
+        # Filter out noise words accidentally attached as surname
+        p_clean = re.sub(r"\s+(?:ซึ่งต่อไป|อยู่บ้านเลขที่|ถือบัตร|อายุ|ฝ่ายหนึ่ง|อีกฝ่าย|เรียกว่า).*$", "", p_clean).strip()
+        if len(p_clean) >= 5 and p_clean not in unique_people:
+            unique_people.append(p_clean)
+    if unique_people:
+        if len(unique_people) >= 2:
+            return f"{unique_people[0]} และ {unique_people[1]}"[:140]
+        return unique_people[0][:140]
+
+    return "ไม่ระบุชื่อคู่สัญญา (ตรวจสอบจากเอกสาร)"
+
+
+def extract_value_from_text(text: str, category: str, duration_months: int | None) -> int:
+    """Extract contract monetary value in THB while avoiding postal codes and ID numbers."""
+    if category == "NDA / ความลับ":
+        return 0
+    norm = normalize_thai_digits(text)
+
+    # 1. Explicit total contract value
+    explicit_total = re.search(
+        r"(?:มูลค่าสัญญา|ราคารวม|รวมเป็นเงิน|ค่าจ้างทั้งสิ้น|ยอดรวมทั้งสิ้น|ค่าตอบแทนรวม)[^\d\n]{0,25}(\d{1,3}(?:,\d{3})+|\d{4,9})",
+        norm,
+        re.IGNORECASE,
+    )
+    if explicit_total:
+        try:
+            return int(explicit_total.group(1).replace(",", ""))
+        except ValueError:
+            pass
+
+    # 2. Monthly rate (e.g. "ค่าเช่าเดือนละ 12,000 บาท" or "12,000 บาท/เดือน") -> multiply by duration
+    monthly_patterns = [
+        r"(?:เดือนละ|รายเดือน|ต่อเดือน)[^\d\n]{0,15}(\d{1,3}(?:,\d{3})+|\d{3,8})\s*(?:บาท|THB)?",
+        r"(\d{1,3}(?:,\d{3})+|\d{3,8})\s*(?:บาท|THB)\s*(?:/|ต่อ|ละ)\s*เดือน",
+    ]
+    for pat in monthly_patterns:
+        m = re.search(pat, norm, re.IGNORECASE)
+        if m:
+            try:
+                monthly = int(m.group(1).replace(",", ""))
+                months = duration_months if (duration_months and 1 <= duration_months <= 120) else 12
+                return monthly * months
+            except ValueError:
+                pass
+
+    # 3. Any explicit amount followed immediately by บาท / THB (avoids postal codes like กรุงเทพมหานคร 10000)
+    amounts = []
+    for m in re.finditer(r"(\d{1,3}(?:,\d{3})+|\d{3,9})\s*(?:บาท|THB)", norm, re.IGNORECASE):
+        try:
+            amounts.append(int(m.group(1).replace(",", "")))
+        except ValueError:
+            pass
+    if amounts:
+        return max(amounts)
+
+    return 0
+
+
+def split_contract_segments(text: str) -> list[str]:
+    """Split contract into clauses/paragraphs for precise excerpt quoting."""
+    # Split on "ข้อ 1", "ข้อ 2.", newlines, or numbered headings
+    raw_parts = re.split(r"(?=\n?\s*(?:ข้อ\s*\d+|หมวด\s*\d+|\d+\.\s+))|\n{2,}", text)
+    segments = []
+    for part in raw_parts:
+        clean = re.sub(r"\s+", " ", part).strip()
+        if len(clean) >= 15:
+            segments.append(clean)
+    if not segments and text.strip():
+        segments = [re.sub(r"\s+", " ", text).strip()]
+    return segments
+
+
+def find_excerpt(segments: list[str], keywords: tuple[str, ...]) -> str | None:
+    for seg in segments:
+        low = seg.lower()
+        if any(k in low for k in keywords):
+            return seg[:260] + ("..." if len(seg) > 260 else "")
+    return None
 
 
 def normalize_analysis(raw: dict[str, Any], filename: str) -> dict[str, Any]:
@@ -95,7 +342,7 @@ def normalize_analysis(raw: dict[str, Any], filename: str) -> dict[str, Any]:
     default_end = (today + timedelta(days=365)).isoformat()
     base_name = Path(filename).stem
 
-    category = str(raw.get("category") or "จัดซื้อจัดจ้าง").strip()
+    category = sanitize_text(raw.get("category") or "จัดซื้อจัดจ้าง").strip()
     if category not in VALID_CATEGORIES:
         category = "จัดซื้อจัดจ้าง"
 
@@ -112,13 +359,13 @@ def normalize_analysis(raw: dict[str, Any], filename: str) -> dict[str, Any]:
         risk_score = 45
     risk_score = max(0, min(100, risk_score))
 
-    risk_level = str(raw.get("risk_level") or "").strip().lower()
+    risk_level = sanitize_text(raw.get("risk_level") or "").strip().lower()
     if risk_level not in ("low", "medium", "high"):
         risk_level = "high" if risk_score >= 70 else "medium" if risk_score >= 40 else "low"
 
     iso_date_re = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-    start_date = str(raw.get("start_date") or default_start).strip()
-    end_date = str(raw.get("end_date") or default_end).strip()
+    start_date = sanitize_text(raw.get("start_date") or default_start).strip()
+    end_date = sanitize_text(raw.get("end_date") or default_end).strip()
     if not iso_date_re.match(start_date):
         start_date = default_start
     if not iso_date_re.match(end_date):
@@ -130,7 +377,7 @@ def normalize_analysis(raw: dict[str, Any], filename: str) -> dict[str, Any]:
         for idx, cl in enumerate(raw_clauses, start=1):
             if not isinstance(cl, dict):
                 continue
-            sev = str(cl.get("severity") or "medium").strip().lower()
+            sev = sanitize_text(cl.get("severity") or "medium").strip().lower()
             if sev not in ("low", "medium", "high"):
                 sev = "medium"
             clauses.append(
@@ -139,7 +386,9 @@ def normalize_analysis(raw: dict[str, Any], filename: str) -> dict[str, Any]:
                     "title": sanitize_text(cl.get("title") or f"ข้อกำหนดที่ควรตรวจสอบ #{idx}"),
                     "severity": sev,
                     "excerpt": sanitize_text(cl.get("excerpt") or ""),
-                    "suggestion": sanitize_text(cl.get("suggestion") or "ควรตรวจสอบรายละเอียดร่วมกับฝ่ายกฎหมายก่อนลงนาม"),
+                    "suggestion": sanitize_text(
+                        cl.get("suggestion") or "ควรตรวจสอบรายละเอียดร่วมกับฝ่ายกฎหมายก่อนลงนาม"
+                    ),
                     "resolved": bool(cl.get("resolved", False)),
                 }
             )
@@ -156,8 +405,9 @@ def normalize_analysis(raw: dict[str, Any], filename: str) -> dict[str, Any]:
             }
         ]
 
+    default_title = base_name if "สัญญา" in base_name else f"สัญญา{base_name}"
     return {
-        "title": sanitize_text(raw.get("title") or f"สัญญา{base_name}").strip(),
+        "title": sanitize_text(raw.get("title") or default_title).strip(),
         "code": sanitize_text(raw.get("code") or f"CNT-{today.year}-{abs(hash(filename)) % 900 + 100}").strip(),
         "category": category,
         "party": sanitize_text(raw.get("party") or "ไม่ระบุชื่อคู่สัญญา").strip(),
@@ -171,7 +421,7 @@ def normalize_analysis(raw: dict[str, Any], filename: str) -> dict[str, Any]:
     }
 
 
-def analyze_with_gemini(text: str, filename: str) -> dict[str, Any]:
+def analyze_with_gemini(text: str, filename: str, raw_bytes: bytes | None = None) -> dict[str, Any]:
     from google import genai
     from google.genai import types
 
@@ -180,48 +430,59 @@ def analyze_with_gemini(text: str, filename: str) -> dict[str, Any]:
         client = genai.Client(vertexai=True, api_key=api_key)
     else:
         client = genai.Client(api_key=api_key)
-    truncated_text = text[:30000]
 
-    prompt = f"""คุณเป็นผู้เชี่ยวชาญด้านกฎหมายสัญญาและการบริหารความเสี่ยง (SmartContract AI)
-วิเคราะห์ข้อความสัญญาจากไฟล์ "{filename}" ด้านล่าง และส่งกลับผลลัพธ์เป็น JSON เท่านั้นตามโครงสร้างนี้:
+    truncated_text = text[:35000]
+    prompt = f"""คุณเป็นผู้เชี่ยวชาญด้านกฎหมายสัญญาไทยและการบริหารความเสี่ยง (SmartContract AI)
+วิเคราะห์เอกสารสัญญาจากไฟล์ "{filename}" อย่างละเอียด แม่นยำ และอ้างอิงเฉพาะข้อมูลที่ปรากฏจริงในเอกสารเท่านั้น ห้ามแต่งข้อมูลเอง
+
+ส่งกลับผลลัพธ์เป็น JSON ตามโครงสร้างนี้เท่านั้น:
 {{
-  "title": "ชื่อสัญญาภาษาไทยที่ชัดเจน",
-  "code": "เลขที่สัญญา (ถ้าไม่มีให้สร้างเช่น CNT-2026-XXX)",
+  "title": "ชื่อสัญญาภาษาไทยที่ชัดเจนตรงตามหัวเอกสาร",
+  "code": "เลขที่อ้างอิงสัญญาจากเอกสาร (ถ้าไม่มีให้สร้างเช่น CNT-2026-XXX)",
   "category": "เลือก 1 ค่าจาก: บริการ IT | จัดซื้อจัดจ้าง | เช่าพื้นที่ | NDA / ความลับ | พันธมิตรธุรกิจ",
-  "party": "ชื่อบริษัทหรือคู่สัญญาอีกฝ่าย",
+  "party": "ชื่อคู่สัญญาที่ระบุในเอกสาร (ทั้งนิติบุคคลหรือบุคคลธรรมดา เช่น นาย/นาง/บริษัท...)",
   "value": 0,
   "start_date": "YYYY-MM-DD",
   "end_date": "YYYY-MM-DD",
-  "summary": "สรุปสาระสำคัญของสัญญาภาษาไทย 2-3 ประโยค",
+  "summary": "สรุปสาระสำคัญของสัญญาเป็นภาษาไทยที่กระชับ ชัดเจน 2-4 ประโยค ระบุคู่สัญญา มูลค่า ระยะเวลา และเงื่อนไขหลัก",
   "risk_score": 0,
   "risk_level": "low หรือ medium หรือ high",
   "clauses": [
     {{
       "id": "cl-1",
-      "title": "ชื่อข้อกำหนดที่ตรวจพบความเสี่ยง",
+      "title": "ชื่อข้อกำหนดที่ตรวจพบความเสี่ยง (อ้างอิงเลขข้อถ้ามี)",
       "severity": "low หรือ medium หรือ high",
-      "excerpt": "ข้อความสำคัญจากสัญญาที่ก่อให้เกิดความเสี่ยง",
-      "suggestion": "คำแนะนำการแก้ไขข้อสัญญาเป็นภาษาไทย",
+      "excerpt": "คัดลอกข้อความจริงจากสัญญาส่วนที่ก่อให้เกิดความเสี่ยง",
+      "suggestion": "คำแนะนำการแก้ไขข้อสัญญาเป็นภาษาไทยเชิงปฏิบัติ",
       "resolved": false
     }}
   ]
 }}
 
-ข้อกำหนดเพิ่มเติม:
-- value ต้องเป็นตัวเลข (บาท) ไม่มีเครื่องหมายจุลภาค ถ้าเป็น NDA หรือไม่มีมูลค่าให้ใส่ 0
-- risk_score เป็นตัวเลขจำนวนเต็ม 0 ถึง 100 (70+ = high, 40-69 = medium, 0-39 = low)
-- ระบุ clauses อย่างน้อย 1-4 ข้อที่สำคัญที่สุด
-
-เนื้อหาเอกสารสัญญา:
-{truncated_text}
+กฎความแม่นยำที่ต้องปฏิบัติตามอย่างเคร่งครัด:
+1. วันที่ภาษาไทย (พ.ศ.) ต้องแปลงเป็น ค.ศ. เสมอโดยลบ 543 (เช่น 15 ธันวาคม 2569 -> 2026-12-15)
+2. มูลค่าสัญญา (value) ต้องเป็นตัวเลขบาทสุทธิตลอดอายุสัญญา (ห้ามนำรหัสไปรษณีย์หรือเลขบัตรมาใส่! หากเป็นค่าเช่ารายเดือน เช่น 10,000 บาท/เดือน ระยะเวลา 1 ปี ให้คำนวณเป็น 120000)
+3. ใน clauses ให้ยกข้อความจริง (excerpt) จากสัญญา 2-5 ข้อที่สำคัญที่สุด พร้อมประเมินความรุนแรงตามความเสี่ยงทางกฎหมายจริง (เช่น การริบเงินประกัน, สิทธิ์บอกเลิกสัญญาฝ่ายเดียว, ค่าปรับสูงเกินควร, การต่ออายุอัตโนมัติ, ข้อจำกัดความรับผิด/PDPA, ภาระซ่อมแซม, การขึ้นค่าเช่า)
+4. risk_score เป็นจำนวนเต็ม 0-100 (70+ = high, 40-69 = medium, 0-39 = low)
 """
+
+    contents: Any
+    ext = Path(filename).suffix.lower()
+    # If PDF and pypdf extracted very little text (e.g. scanned/image PDF), send PDF bytes directly to Gemini multimodal
+    if ext == ".pdf" and raw_bytes and len(truncated_text) < 200:
+        contents = [
+            types.Part.from_bytes(data=raw_bytes, mime_type="application/pdf"),
+            prompt,
+        ]
+    else:
+        contents = f"{prompt}\n\nเนื้อหาเอกสารสัญญา:\n{truncated_text}"
 
     response = client.models.generate_content(
         model=model_name,
-        contents=prompt,
+        contents=contents,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
-            temperature=0.2,
+            temperature=0.1,
         ),
     )
 
@@ -234,101 +495,146 @@ def analyze_with_gemini(text: str, filename: str) -> dict[str, Any]:
     return normalize_analysis(parsed, filename)
 
 
+RISK_RULES = [
+    {
+        "id": "cl-rule-renew",
+        "title": "เงื่อนไขการต่ออายุสัญญาอัตโนมัติ (Auto-Renewal)",
+        "severity": "high",
+        "score": 26,
+        "keywords": ("ต่ออายุอัตโนมัติ", "ต่อสัญญาอัตโนมัติ", "auto-renew", "auto renew", "ต่ออายุโดยอัตโนมัติ"),
+        "suggestion": "แก้ไขให้ต้องได้รับการยืนยันเป็นลายลักษณ์อักษรจากทั้งสองฝ่ายก่อนต่ออายุ และตั้งแจ้งเตือนล่วงหน้าอย่างน้อย 60 วัน",
+    },
+    {
+        "id": "cl-rule-unilateral",
+        "title": "สิทธิ์บอกเลิกสัญญาฝ่ายเดียว / เลิกสัญญาทันที",
+        "severity": "high",
+        "score": 26,
+        "keywords": ("บอกเลิกสัญญาได้ทันที", "บอกเลิกสัญญาฝ่ายเดียว", "เลิกสัญญาได้ทันที", "ไม่ต้องแจ้งล่วงหน้า", "terminate at will", "ขับไล่ได้ทันที", "ยึดทรัพย์สิน"),
+        "suggestion": "กำหนดให้ต้องมีหนังสือแจ้งเตือนให้แก้ไขเหตุผิดสัญญาภายใน 15-30 วันก่อนใช้สิทธิ์บอกเลิกสัญญา",
+    },
+    {
+        "id": "cl-rule-liability",
+        "title": "ข้อจำกัดความรับผิดและความคุ้มครองข้อมูลส่วนบุคคล (PDPA)",
+        "severity": "high",
+        "score": 24,
+        "keywords": ("จำกัดความรับผิด", "ไม่รับผิดชอบต่อความเสียหาย", "limitation of liability", "pdpa", "ข้อมูลรั่วไหล", "ไม่รับผิดทุกกรณี"),
+        "suggestion": "เพิ่มข้อยกเว้นไม่จำกัดความรับผิดกรณีละเมิด พ.ร.บ. PDPA หรือความประมาทเลินเล่ออย่างร้ายแรง",
+    },
+    {
+        "id": "cl-rule-deposit",
+        "title": "เงื่อนไขเงินประกัน / เงินมัดจำ และการริบเงินประกัน",
+        "severity": "medium",
+        "score": 18,
+        "keywords": ("ริบเงินประกัน", "ริบเงินมัดจำ", "เงินประกัน", "เงินมัดจำ", "คืนเงินประกัน", "ค่าประกัน"),
+        "suggestion": "ระบุเงื่อนไขการหักและกำหนดระยะเวลาคืนเงินประกันให้ชัดเจน (เช่น ภายใน 30 วันหลังส่งมอบคืน) พร้อมหลักฐานค่าเสียหายจริง",
+    },
+    {
+        "id": "cl-rule-penalty",
+        "title": "เงื่อนไขค่าปรับและการคิดดอกเบี้ยผิดนัด",
+        "severity": "medium",
+        "score": 18,
+        "keywords": ("ค่าปรับ", "เบี้ยปรับ", "ดอกเบี้ยผิดนัด", "ชำระล่าช้า", "ปรับวันละ", "penalty", "ปรับร้อยละ"),
+        "suggestion": "ตรวจสอบอัตราค่าปรับและดอกเบี้ยผิดนัดไม่ให้สูงเกินสมควร (ดอกเบี้ยผิดนัดตามกฎหมายแพ่ง 5% ต่อปี หรือกำหนดเพดานค่าปรับไม่เกิน 10%)",
+    },
+    {
+        "id": "cl-rule-repair",
+        "title": "ภาระค่าซ่อมแซมและบำรุงรักษาทรัพย์สิน",
+        "severity": "medium",
+        "score": 14,
+        "keywords": ("ซ่อมแซม", "บำรุงรักษา", "ดัดแปลง", "ต่อเติม", "ชำรุดทรุดโทรม", "ค่าใช้จ่ายในการซ่อม"),
+        "suggestion": "แยกความรับผิดชอบให้ชัดเจนระหว่างการซ่อมแซมเล็กน้อย (ผู้เช่า) กับโครงสร้างหลัก/ระบบสาธารณูปโภค (ผู้ให้เช่า)",
+    },
+    {
+        "id": "cl-rule-sublease",
+        "title": "ข้อจำกัดการให้เช่าช่วงหรือโอนสิทธิ์ตามสัญญา",
+        "severity": "low",
+        "score": 8,
+        "keywords": ("เช่าช่วง", "โอนสิทธิ", "โอนสิทธิ์", "sublease", "assign"),
+        "suggestion": "หากจำเป็นต้องโอนสิทธิ์ให้บริษัทในเครือ ควรระบุข้อยกเว้นให้ขอความยินยอมเป็นลายลักษณ์อักษรโดยไม่ปฏิเสธอย่างไม่มีเหตุผล",
+    },
+    {
+        "id": "cl-rule-jurisdiction",
+        "title": "กฎหมายที่ใช้บังคับและเขตอำนาจศาล / อนุญาโตตุลาการ",
+        "severity": "high",
+        "score": 22,
+        "keywords": ("อนุญาโตตุลาการ", "สิงคโปร์", "ศาลต่างประเทศ", "governing law", "arbitration"),
+        "suggestion": "เจรจาให้อยู่ภายใต้กฎหมายไทยและเขตอำนาจศาลไทยเพื่อลดต้นทุนหากเกิดข้อพิพาท",
+    },
+    {
+        "id": "cl-rule-price",
+        "title": "เงื่อนไขการปรับขึ้นราคา / ค่าเช่า",
+        "severity": "medium",
+        "score": 15,
+        "keywords": ("ปรับค่าเช่า", "ปรับราคา", "ขึ้นค่าเช่า", "ปรับอัตราค่าบริการ", "price increase"),
+        "suggestion": "กำหนดเพดานการปรับขึ้นราคาให้ชัดเจน (เช่น ไม่เกิน 3-5% ต่อรอบสัญญา) และต้องแจ้งล่วงหน้าอย่างน้อย 60 วัน",
+    },
+]
+
+
 def analyze_with_mock(text: str, filename: str) -> dict[str, Any]:
     combined = f"{filename}\n{text}".lower()
     today = date.today()
     base_name = Path(filename).stem
 
-    # Detect category from keywords (check specific contract types first)
-    if any(k in combined for k in ("เช่าบ้าน", "เช่าพื้นที่", "สัญญาเช่า", "เช่าอาคาร", "เช่าสำนักงาน", "lease")):
+    # 1. Accurate category detection (specific terms first)
+    if any(k in combined for k in ("เช่าบ้าน", "เช่าพื้นที่", "สัญญาเช่า", "เช่าอาคาร", "เช่าสำนักงาน", "ผู้ให้เช่า", "ผู้เช่า", "lease")):
         category = "เช่าพื้นที่"
-    elif any(k in combined for k in ("nda", "ความลับ", "confidential", "non-disclosure")):
+    elif any(k in combined for k in ("nda", "รักษาความลับ", "ข้อมูลความลับ", "confidential", "non-disclosure")):
         category = "NDA / ความลับ"
-    elif any(k in combined for k in ("cloud", "sla", "software", "saas", "server", "ซอฟต์แวร์", "คลาวด์")):
+    elif any(k in combined for k in ("cloud", "sla", "software", "saas", "server", "ซอฟต์แวร์", "คลาวด์", "พัฒนาระบบ", "ไอที")):
         category = "บริการ IT"
-    elif any(k in combined for k in ("พันธมิตร", "ตัวแทน", "partner", "การตลาด", "distributor")):
+    elif any(k in combined for k in ("พันธมิตร", "ตัวแทนจำหน่าย", "ร่วมทุน", "partner", "distributor", "การตลาด")):
         category = "พันธมิตรธุรกิจ"
     else:
         category = "จัดซื้อจัดจ้าง"
 
-    # Try extracting party name from Thai/English patterns
-    party_match = re.search(r"(บริษัท\s+[^\n,()]+?จำกัด(?:\s*\(มหาชน\))?)", text)
-    party = party_match.group(1).strip() if party_match else "บริษัท คู่สัญญาตัวอย่าง (ประเทศไทย) จำกัด"
+    # 2. Extract structured fields from actual document content
+    start_date, end_date, duration_months = extract_dates_from_text(text)
+    party = extract_parties_from_text(text)
+    value = extract_value_from_text(text, category, duration_months)
 
-    # Try extracting monetary value (e.g., 1,500,000 บาท)
-    value = 0 if category == "NDA / ความลับ" else 1500000
-    money_match = re.search(r"(\d{1,3}(?:,\d{3})+|\d{5,})\s*(?:บาท|thb)", text, re.IGNORECASE)
-    if money_match:
-        try:
-            value = int(money_match.group(1).replace(",", ""))
-        except ValueError:
-            pass
+    # Extract contract code if present in text
+    code_match = re.search(r"(?:เลขที่(?:สัญญา)?|Contract\s*No\.?)\s*[:：]?\s*([A-Za-z0-9ก-๙\-/]{4,25})", text, re.IGNORECASE)
+    code = code_match.group(1).strip() if code_match else f"CNT-{today.year}-{abs(hash(filename)) % 900 + 100}"
 
-    # Detect risk clauses based on keywords in text
+    # Extract title from first meaningful heading line if it contains "สัญญา"
+    title = base_name if "สัญญา" in base_name else f"สัญญา{base_name}"
+    first_lines = [line.strip() for line in text.splitlines() if line.strip()][:3]
+    for line in first_lines:
+        if "สัญญา" in line and 6 <= len(line) <= 90:
+            title = line
+            break
+
+    # 3. Scan actual clauses/paragraphs for risk rules with real excerpts
+    segments = split_contract_segments(text)
     clauses = []
-    risk_score = 28
+    risk_score = 15
 
-    if any(k in combined for k in ("auto-renew", "ต่ออายุอัตโนมัติ", "ต่อสัญญาอัตโนมัติ")):
-        risk_score += 28
-        clauses.append(
-            {
-                "id": "cl-mock-renew",
-                "title": "เงื่อนไขการต่ออายุสัญญาอัตโนมัติ (Auto-Renewal)",
-                "severity": "high",
-                "excerpt": "ตรวจพบเงื่อนไขการต่ออายุสัญญาอัตโนมัติหากไม่แจ้งยกเลิกล่วงหน้าตามกำหนด",
-                "suggestion": "แก้ไขให้ต้องได้รับความยินยอมเป็นลายลักษณ์อักษรจากทั้งสองฝ่ายก่อนต่ออายุ และตั้งแจ้งเตือนล่วงหน้าอย่างน้อย 60 วัน",
-                "resolved": False,
-            }
-        )
-
-    if any(k in combined for k in ("จำกัดความรับผิด", "limitation of liability", "pdpa", "ข้อมูลรั่วไหล")):
-        risk_score += 24
-        clauses.append(
-            {
-                "id": "cl-mock-liability",
-                "title": "ข้อจำกัดความรับผิดและความปลอดภัยข้อมูล (Liability & PDPA)",
-                "severity": "high",
-                "excerpt": "พบข้อกำหนดเกี่ยวกับการจำกัดความรับผิดหรือการคุ้มครองข้อมูลส่วนบุคคลที่อาจไม่ครอบคลุมความเสียหายจริง",
-                "suggestion": "เพิ่มข้อยกเว้นไม่จำกัดความรับผิดกรณีละเมิด PDPA หรือความประมาทเลินเล่ออย่างร้ายแรง",
-                "resolved": False,
-            }
-        )
-
-    if any(k in combined for k in ("บอกเลิกสัญญาฝ่ายเดียว", "terminate at will", "ไม่ต้องแจ้งล่วงหน้า")):
-        risk_score += 25
-        clauses.append(
-            {
-                "id": "cl-mock-term",
-                "title": "สิทธิ์บอกเลิกสัญญาฝ่ายเดียวโดยไม่แจ้งล่วงหน้า",
-                "severity": "high",
-                "excerpt": "พบถ้อยคำที่ให้คู่สัญญาสามารถบอกเลิกสัญญาฝ่ายเดียวได้ทันที",
-                "suggestion": "กำหนดระยะเวลาแจ้งล่วงหน้าเป็นลายลักษณ์อักษรอย่างน้อย 30-60 วัน และระบุเงื่อนไขชดเชยต้นทุนที่เกิดขึ้นแล้ว",
-                "resolved": False,
-            }
-        )
-
-    if any(k in combined for k in ("ค่าปรับ", "ดอกเบี้ย", "penalty", "ล่าช้า", "มัดจำ")):
-        risk_score += 18
-        clauses.append(
-            {
-                "id": "cl-mock-penalty",
-                "title": "เงื่อนไขค่าปรับและดอกเบี้ยผิดนัด",
-                "severity": "medium",
-                "excerpt": "ตรวจพบข้อกำหนดเกี่ยวกับค่าปรับ การคืนเงินมัดจำ หรือดอกเบี้ยกรณีชำระล่าช้า",
-                "suggestion": "ตรวจสอบเพดานค่าปรับไม่ให้เกิน 10% ของมูลค่าสัญญา และอัตราดอกเบี้ยผิดนัดให้สอดคล้องกับกฎหมายแพ่ง",
-                "resolved": False,
-            }
-        )
+    for rule in RISK_RULES:
+        excerpt = find_excerpt(segments, rule["keywords"])
+        if excerpt:
+            risk_score += rule["score"]
+            clauses.append(
+                {
+                    "id": rule["id"],
+                    "title": rule["title"],
+                    "severity": rule["severity"],
+                    "excerpt": excerpt,
+                    "suggestion": rule["suggestion"],
+                    "resolved": False,
+                }
+            )
 
     if not clauses:
-        risk_score = 46
+        risk_score = 32
+        first_seg = segments[0][:240] if segments else f"สกัดข้อความจาก {filename} ({len(text)} ตัวอักษร)"
         clauses.append(
             {
-                "id": "cl-mock-default",
-                "title": "ข้อกำหนดการส่งมอบงานและเงื่อนไขการชำระเงิน",
-                "severity": "medium",
-                "excerpt": f"สกัดข้อมูลจากเอกสาร \"{filename}\" ({len(text)} ตัวอักษร) พบเงื่อนไขการส่งมอบและการชำระเงินมาตรฐาน",
-                "suggestion": "ควรระบุเกณฑ์การตรวจรับงาน (Acceptance Criteria) และกำหนดกรอบเวลาการชำระเงินให้ชัดเจน",
+                "id": "cl-rule-general",
+                "title": "ตรวจสอบเงื่อนไขหลัก การชำระเงิน และการเลิกสัญญา",
+                "severity": "low",
+                "excerpt": first_seg,
+                "suggestion": "ไม่พบคำสำคัญความเสี่ยงสูงในเบื้องต้น แนะนำตรวจสอบวันครบกำหนด เงื่อนไขการชำระเงิน และลายมือชื่อคู่สัญญาให้ครบถ้วน (ใส่ GEMINI_API_KEY เพื่อวิเคราะห์เชิงลึกด้วย AI)",
                 "resolved": False,
             }
         )
@@ -336,21 +642,24 @@ def analyze_with_mock(text: str, filename: str) -> dict[str, Any]:
     risk_score = min(95, risk_score)
     risk_level = "high" if risk_score >= 70 else "medium" if risk_score >= 40 else "low"
 
-    snippet = re.sub(r"\s+", " ", text).strip()[:180]
+    # 4. Build clean structured summary (not raw cut-off address header)
+    dur_text = f" ระยะเวลาประมาณ {duration_months} เดือน" if duration_months else ""
+    val_text = f" มูลค่ารวมประมาณ {value:,} บาท" if value > 0 else ""
+    risk_topics = ", ".join(c["title"] for c in clauses[:3])
     summary = (
-        f"วิเคราะห์ไฟล์ \"{filename}\" (โหมดจำลองอัตโนมัติ) หมวด{category} กับ {party}"
-        + (f" — สาระสำคัญบางส่วน: {snippet}..." if snippet else "")
+        f"{title} (หมวด{category}) คู่สัญญา: {party}{val_text}{dur_text} "
+        f"(มีผล {start_date} ถึง {end_date}) — ประเด็นสำคัญที่ตรวจพบ: {risk_topics}"
     )
 
     return normalize_analysis(
         {
-            "title": base_name if "สัญญา" in base_name else f"สัญญา{base_name}",
-            "code": f"CNT-{today.year}-{abs(hash(filename)) % 900 + 100}",
+            "title": title,
+            "code": code,
             "category": category,
             "party": party,
             "value": value,
-            "start_date": today.isoformat(),
-            "end_date": (today + timedelta(days=365)).isoformat(),
+            "start_date": start_date,
+            "end_date": end_date,
             "summary": summary,
             "risk_score": risk_score,
             "risk_level": risk_level,
@@ -374,7 +683,7 @@ def health_check():
     active = bool(api_key and api_key != "your_gemini_api_key_here")
     return {
         "status": "ok",
-        "ai_mode": "gemini" if active else "mock",
+        "ai_mode": "gemini" if active else "rule_based_nlp",
         "model": model_name if active else None,
     }
 
@@ -395,12 +704,12 @@ async def analyze_contract(file: UploadFile = File(...)):
     warning = None
     if has_gemini_key():
         try:
-            result = analyze_with_gemini(extracted_text, file.filename)
+            result = analyze_with_gemini(extracted_text, file.filename, raw_bytes=content)
             mode = "gemini"
         except Exception as exc:
             result = analyze_with_mock(extracted_text, file.filename)
             mode = "mock_fallback"
-            warning = f"ไม่สามารถเรียก Gemini API ได้ จึงใช้โหมดจำลองแทน ({type(exc).__name__})"
+            warning = f"ไม่สามารถเรียก Gemini API ได้ จึงใช้ระบบวิเคราะห์ภาษาไทยอัตโนมัติแทน ({type(exc).__name__})"
     else:
         result = analyze_with_mock(extracted_text, file.filename)
         mode = "mock"

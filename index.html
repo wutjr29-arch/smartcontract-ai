@@ -538,8 +538,8 @@
                 <label for="file-upload-input" id="dropzone" class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-[#0c2340] hover:bg-slate-50 rounded-xl p-8 cursor-pointer transition-colors text-center">
                   <div class="w-12 h-12 rounded-xl bg-slate-100 text-[#0c2340] flex items-center justify-center mb-3"><i data-lucide="upload-cloud" class="w-6 h-6"></i></div>
                   <div class="text-sm font-bold text-slate-800">คลิกเพื่อเลือกไฟล์ หรือลากไฟล์มาวางที่นี่</div>
-                  <div class="text-xs text-slate-400 mt-1">รองรับ PDF และ TXT (วิเคราะห์ด้วย FastAPI + Gemini AI, ไม่เกิน 25 MB)</div>
-                  <input id="file-upload-input" type="file" accept=".pdf,.txt" class="hidden" onchange="handleFileUpload(event)" />
+                  <div class="text-xs text-slate-400 mt-1">รองรับ PDF, DOCX และ TXT (วิเคราะห์ด้วย FastAPI + Gemini AI, ไม่เกิน 25 MB)</div>
+                  <input id="file-upload-input" type="file" accept=".pdf,.docx,.txt" class="hidden" onchange="handleFileUpload(event)" />
                 </label>
 
                 <div class="mt-5">
