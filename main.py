@@ -3,6 +3,7 @@ import json
 import os
 import re
 import smtplib
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -942,6 +943,7 @@ def send_alert_email(req: SendAlertEmailRequest):
                 headers={
                     "Authorization": f"Bearer {resend_key}",
                     "Content-Type": "application/json",
+                    "User-Agent": "SmartContractAI/1.0",
                 },
                 method="POST",
             )
@@ -954,6 +956,9 @@ def send_alert_email(req: SendAlertEmailRequest):
                 "subject": subject,
                 "contracts_count": len(req.contracts),
             }
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="ignore")
+            raise HTTPException(status_code=500, detail=f"ส่งอีเมลผ่าน Resend ไม่สำเร็จ ({exc.code}): {err_body}")
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"ส่งอีเมลผ่าน Resend ไม่สำเร็จ: {type(exc).__name__}: {exc}")
 
