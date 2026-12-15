@@ -268,50 +268,108 @@ def extract_parties_from_text(text: str) -> str:
     return "ไม่ระบุชื่อคู่สัญญา (ตรวจสอบจากเอกสาร)"
 
 
-def extract_value_from_text(text: str, category: str, duration_months: int | None) -> int:
-    """Extract contract monetary value in THB while avoiding postal codes and ID numbers."""
-    if category == "NDA / ความลับ":
+EXCLUDED_AMOUNT_CTX = (
+    "เงินประกัน", "เงินมัดจำ", "มัดจำ", "ค่าปรับ", "เบี้ยปรับ",
+    "ค่าเสียหาย", "ค่าส่วนกลาง", "ค่าน้ำ", "ค่าไฟ", "ดอกเบี้ย",
+    "ค่าธรรมเนียม", "ค่าล่าช้า", "ปรับวันละ", "ล่วงหน้า",
+)
+
+
+def _parse_thb(raw_num: str) -> int:
+    cleaned = raw_num.replace(",", "").strip()
+    try:
+        return int(round(float(cleaned)))
+    except ValueError:
         return 0
+
+
+def extract_value_from_text(text: str, category: str, duration_months: int | None) -> tuple[int, str]:
+    """Extract (total_value_thb, value_note) while handling decimals, Thai parentheticals, monthly/yearly rates, and excluding deposits/penalties/postal codes."""
+    if category == "NDA / ความลับ":
+        return 0, ""
+
     norm = normalize_thai_digits(text)
+    # Clean pypdf spacing artifacts inside numbers (e.g. "15 , 000 . 00" or "15,000.-")
+    norm = re.sub(r"(\d)\s*,\s*(\d{3})", r"\1,\2", norm)
+    norm = re.sub(r"(\d)\s*\.\s*(\d{2})\b", r"\1.\2", norm)
+    norm = re.sub(r"(\d)\s*\.-", r"\1", norm)
+
+    num_pat = r"(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{3,10}(?:\.\d{1,2})?)"
 
     # 1. Explicit total contract value
     explicit_total = re.search(
-        r"(?:มูลค่าสัญญา|ราคารวม|รวมเป็นเงิน|ค่าจ้างทั้งสิ้น|ยอดรวมทั้งสิ้น|ค่าตอบแทนรวม)[^\d\n]{0,25}(\d{1,3}(?:,\d{3})+|\d{4,9})",
+        rf"(?:มูลค่าสัญญา|ราคารวม|รวมเป็นเงิน|ค่าจ้างทั้งสิ้น|ยอดรวมทั้งสิ้น|ค่าตอบแทนรวม|วงเงินสัญญา|ราคาซื้อขาย(?:รวม)?|ค่าบริการรวม|เป็นเงินทั้งสิ้น)[^\d\n]{{0,35}}{num_pat}\s*(?:บาท|THB)?",
         norm,
         re.IGNORECASE,
     )
     if explicit_total:
-        try:
-            return int(explicit_total.group(1).replace(",", ""))
-        except ValueError:
-            pass
+        val = _parse_thb(explicit_total.group(1))
+        if val > 0:
+            return val, f"มูลค่ารวมตามสัญญา {val:,} บาท"
 
-    # 2. Monthly rate (e.g. "ค่าเช่าเดือนละ 12,000 บาท" or "12,000 บาท/เดือน") -> multiply by duration
+    # 2. Monthly rate (supports "เดือนละ 15,000.00 บาท", "15,000 บาท (หนึ่งหมื่นห้าพันบาทถ้วน) ต่อเดือน", "15,000 บาท/เดือน")
     monthly_patterns = [
-        r"(?:เดือนละ|รายเดือน|ต่อเดือน)[^\d\n]{0,15}(\d{1,3}(?:,\d{3})+|\d{3,8})\s*(?:บาท|THB)?",
-        r"(\d{1,3}(?:,\d{3})+|\d{3,8})\s*(?:บาท|THB)\s*(?:/|ต่อ|ละ)\s*เดือน",
+        rf"(?:เดือนละ|รายเดือน)[^\d\n]{{0,20}}{num_pat}\s*(?:บาท|THB)?",
+        rf"{num_pat}\s*(?:บาท|THB)\s*(?:\([^)]{{1,80}}\)\s*)?(?:/|ต่อ|ละ)\s*เดือน",
+        rf"(?:ค่าเช่า|ค่าบริการ|ค่าจ้าง)(?:รายเดือน|ประจำเดือน)?[^\d\n]{{0,25}}{num_pat}\s*(?:บาท|THB)\s*(?:\([^)]{{1,80}}\)\s*)?(?:ต่อเดือน|/เดือน|ทุกเดือน|ของทุกเดือน)",
     ]
     for pat in monthly_patterns:
-        m = re.search(pat, norm, re.IGNORECASE)
-        if m:
-            try:
-                monthly = int(m.group(1).replace(",", ""))
+        for m in re.finditer(pat, norm, re.IGNORECASE):
+            ctx_window = norm[max(0, m.start() - 25):m.start()] + " " + m.group(0)[:m.start(1) - m.start()]
+            # Only inspect text after the last "บาท" in ctx_window so earlier clauses don't pollute this match
+            if "บาท" in ctx_window:
+                ctx_window = ctx_window.rsplit("บาท", 1)[-1]
+            if any(ex in ctx_window for ex in EXCLUDED_AMOUNT_CTX):
+                continue
+            monthly = _parse_thb(m.group(1))
+            if monthly >= 500:
                 months = duration_months if (duration_months and 1 <= duration_months <= 120) else 12
-                return monthly * months
-            except ValueError:
-                pass
+                total = monthly * months
+                return total, f"{monthly:,} บาท/เดือน × {months} เดือน = {total:,} บาท"
 
-    # 3. Any explicit amount followed immediately by บาท / THB (avoids postal codes like กรุงเทพมหานคร 10000)
-    amounts = []
-    for m in re.finditer(r"(\d{1,3}(?:,\d{3})+|\d{3,9})\s*(?:บาท|THB)", norm, re.IGNORECASE):
-        try:
-            amounts.append(int(m.group(1).replace(",", "")))
-        except ValueError:
-            pass
-    if amounts:
-        return max(amounts)
+    # 3. Annual rate (e.g. "ปีละ 240,000 บาท", "240,000 บาท/ปี")
+    yearly_patterns = [
+        rf"(?:ปีละ|รายปี)[^\d\n]{{0,20}}{num_pat}\s*(?:บาท|THB)?",
+        rf"{num_pat}\s*(?:บาท|THB)\s*(?:\([^)]{{1,80}}\)\s*)?(?:/|ต่อ|ละ)\s*ปี",
+    ]
+    for pat in yearly_patterns:
+        for m in re.finditer(pat, norm, re.IGNORECASE):
+            ctx_window = norm[max(0, m.start() - 25):m.start()] + " " + m.group(0)[:m.start(1) - m.start()]
+            if "บาท" in ctx_window:
+                ctx_window = ctx_window.rsplit("บาท", 1)[-1]
+            if any(ex in ctx_window for ex in EXCLUDED_AMOUNT_CTX):
+                continue
+            yearly = _parse_thb(m.group(1))
+            if yearly >= 1000:
+                years = max(1, round((duration_months or 12) / 12))
+                total = yearly * years
+                return total, f"{yearly:,} บาท/ปี × {years} ปี = {total:,} บาท"
 
-    return 0
+    # 4. General amounts explicitly followed by บาท / THB (excluding deposits, penalties, utilities)
+    preferred_amounts: list[int] = []
+    fallback_amounts: list[int] = []
+    for m in re.finditer(rf"{num_pat}\s*(?:บาท|THB)", norm, re.IGNORECASE):
+        ctx_before = norm[max(0, m.start() - 35):m.start()]
+        if "บาท" in ctx_before:
+            ctx_before = ctx_before.rsplit("บาท", 1)[-1]
+        val = _parse_thb(m.group(1))
+        if val <= 0:
+            continue
+        if any(ex in ctx_before for ex in EXCLUDED_AMOUNT_CTX):
+            continue
+        if any(k in ctx_before for k in ("ค่าเช่า", "ค่าจ้าง", "ค่าบริการ", "ราคา", "ค่าตอบแทน", "มูลค่า", "จำนวนเงิน")):
+            preferred_amounts.append(val)
+        else:
+            fallback_amounts.append(val)
+
+    if preferred_amounts:
+        best = max(preferred_amounts)
+        return best, f"{best:,} บาท"
+    if fallback_amounts:
+        best = max(fallback_amounts)
+        return best, f"{best:,} บาท"
+
+    return 0, ""
 
 
 def split_contract_segments(text: str) -> list[str]:
@@ -591,7 +649,7 @@ def analyze_with_mock(text: str, filename: str) -> dict[str, Any]:
     # 2. Extract structured fields from actual document content
     start_date, end_date, duration_months = extract_dates_from_text(text)
     party = extract_parties_from_text(text)
-    value = extract_value_from_text(text, category, duration_months)
+    value, value_note = extract_value_from_text(text, category, duration_months)
 
     # Extract contract code if present in text
     code_match = re.search(r"(?:เลขที่(?:สัญญา)?|Contract\s*No\.?)\s*[:：]?\s*([A-Za-z0-9ก-๙\-/]{4,25})", text, re.IGNORECASE)
@@ -644,7 +702,7 @@ def analyze_with_mock(text: str, filename: str) -> dict[str, Any]:
 
     # 4. Build clean structured summary (not raw cut-off address header)
     dur_text = f" ระยะเวลาประมาณ {duration_months} เดือน" if duration_months else ""
-    val_text = f" มูลค่ารวมประมาณ {value:,} บาท" if value > 0 else ""
+    val_text = f" มูลค่าสัญญา: {value_note}" if value_note else (f" มูลค่ารวมประมาณ {value:,} บาท" if value > 0 else "")
     risk_topics = ", ".join(c["title"] for c in clauses[:3])
     summary = (
         f"{title} (หมวด{category}) คู่สัญญา: {party}{val_text}{dur_text} "
