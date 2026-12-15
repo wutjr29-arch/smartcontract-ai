@@ -1392,8 +1392,19 @@
       }
     }
 
+    function sanitizeForPostgres(val) {
+      if (typeof val === 'string') return val.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+      if (Array.isArray(val)) return val.map(sanitizeForPostgres);
+      if (val && typeof val === 'object') {
+        const out = {};
+        for (const [k, v] of Object.entries(val)) out[k] = sanitizeForPostgres(v);
+        return out;
+      }
+      return val;
+    }
+
     async function saveExtractedToRepo() {
-      const d = getFormExtractData();
+      const d = sanitizeForPostgres(getFormExtractData());
       if (!d.title || !d.party) {
         showToast('กรุณาระบุชื่อสัญญาและคู่สัญญา', 'error');
         return;
@@ -1401,7 +1412,7 @@
       const riskScore = extractedDraft ? extractedDraft.riskScore : 45;
       const riskLevel = riskScore >= 70 ? 'high' : riskScore >= 40 ? 'medium' : 'low';
       const status = daysUntil(d.endDate) <= 60 ? 'expiring' : 'active';
-      const clauses = extractedDraft ? extractedDraft.clauses : [];
+      const clauses = sanitizeForPostgres(extractedDraft ? extractedDraft.clauses : []);
 
       if (supabaseClient && currentUser) {
         let fileUrl = '';

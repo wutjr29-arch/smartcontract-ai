@@ -51,13 +51,26 @@ def has_gemini_key() -> bool:
     return bool(api_key and api_key != "your_gemini_api_key_here")
 
 
+CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def sanitize_text(value: Any) -> str:
+    if value is None:
+        return ""
+    text = str(value)
+    text = text.replace("\x00", "")
+    text = CONTROL_CHARS_RE.sub("", text)
+    # Remove lone UTF-16 surrogates if any
+    return text.encode("utf-8", errors="ignore").decode("utf-8")
+
+
 def extract_text_from_file(filename: str, content: bytes) -> str:
     ext = Path(filename).suffix.lower()
     if ext == ".pdf":
         reader = PdfReader(io.BytesIO(content))
         pages_text = []
         for page in reader.pages:
-            text = page.extract_text() or ""
+            text = sanitize_text(page.extract_text() or "")
             if text.strip():
                 pages_text.append(text.strip())
         return "\n\n".join(pages_text).strip()
@@ -65,10 +78,10 @@ def extract_text_from_file(filename: str, content: bytes) -> str:
     if ext == ".txt":
         for encoding in ("utf-8-sig", "utf-8", "cp874", "latin-1"):
             try:
-                return content.decode(encoding).strip()
+                return sanitize_text(content.decode(encoding)).strip()
             except UnicodeDecodeError:
                 continue
-        return content.decode("utf-8", errors="ignore").strip()
+        return sanitize_text(content.decode("utf-8", errors="ignore")).strip()
 
     raise HTTPException(
         status_code=400,
@@ -122,11 +135,11 @@ def normalize_analysis(raw: dict[str, Any], filename: str) -> dict[str, Any]:
                 sev = "medium"
             clauses.append(
                 {
-                    "id": str(cl.get("id") or f"cl-ai-{idx}"),
-                    "title": str(cl.get("title") or f"ข้อกำหนดที่ควรตรวจสอบ #{idx}"),
+                    "id": sanitize_text(cl.get("id") or f"cl-ai-{idx}"),
+                    "title": sanitize_text(cl.get("title") or f"ข้อกำหนดที่ควรตรวจสอบ #{idx}"),
                     "severity": sev,
-                    "excerpt": str(cl.get("excerpt") or ""),
-                    "suggestion": str(cl.get("suggestion") or "ควรตรวจสอบรายละเอียดร่วมกับฝ่ายกฎหมายก่อนลงนาม"),
+                    "excerpt": sanitize_text(cl.get("excerpt") or ""),
+                    "suggestion": sanitize_text(cl.get("suggestion") or "ควรตรวจสอบรายละเอียดร่วมกับฝ่ายกฎหมายก่อนลงนาม"),
                     "resolved": bool(cl.get("resolved", False)),
                 }
             )
@@ -144,14 +157,14 @@ def normalize_analysis(raw: dict[str, Any], filename: str) -> dict[str, Any]:
         ]
 
     return {
-        "title": str(raw.get("title") or f"สัญญา{base_name}").strip(),
-        "code": str(raw.get("code") or f"CNT-{today.year}-{abs(hash(filename)) % 900 + 100}").strip(),
+        "title": sanitize_text(raw.get("title") or f"สัญญา{base_name}").strip(),
+        "code": sanitize_text(raw.get("code") or f"CNT-{today.year}-{abs(hash(filename)) % 900 + 100}").strip(),
         "category": category,
-        "party": str(raw.get("party") or "ไม่ระบุชื่อคู่สัญญา").strip(),
+        "party": sanitize_text(raw.get("party") or "ไม่ระบุชื่อคู่สัญญา").strip(),
         "value": int(value) if value.is_integer() else value,
         "start_date": start_date,
         "end_date": end_date,
-        "summary": str(raw.get("summary") or f"สรุปสาระสำคัญจากเอกสาร {filename}").strip(),
+        "summary": sanitize_text(raw.get("summary") or f"สรุปสาระสำคัญจากเอกสาร {filename}").strip(),
         "risk_score": risk_score,
         "risk_level": risk_level,
         "clauses": clauses,
@@ -226,13 +239,13 @@ def analyze_with_mock(text: str, filename: str) -> dict[str, Any]:
     today = date.today()
     base_name = Path(filename).stem
 
-    # Detect category from keywords
-    if any(k in combined for k in ("cloud", "sla", "software", "saas", "server", "ระบบ", "ซอฟต์แวร์", "คลาวด์")):
-        category = "บริการ IT"
-    elif any(k in combined for k in ("เช่า", "lease", "อาคาร", "สำนักงาน", "พื้นที่")):
+    # Detect category from keywords (check specific contract types first)
+    if any(k in combined for k in ("เช่าบ้าน", "เช่าพื้นที่", "สัญญาเช่า", "เช่าอาคาร", "เช่าสำนักงาน", "lease")):
         category = "เช่าพื้นที่"
     elif any(k in combined for k in ("nda", "ความลับ", "confidential", "non-disclosure")):
         category = "NDA / ความลับ"
+    elif any(k in combined for k in ("cloud", "sla", "software", "saas", "server", "ซอฟต์แวร์", "คลาวด์")):
+        category = "บริการ IT"
     elif any(k in combined for k in ("พันธมิตร", "ตัวแทน", "partner", "การตลาด", "distributor")):
         category = "พันธมิตรธุรกิจ"
     else:
@@ -331,7 +344,7 @@ def analyze_with_mock(text: str, filename: str) -> dict[str, Any]:
 
     return normalize_analysis(
         {
-            "title": f"สัญญา{base_name}" if not base_name.startswith("สัญญา") else base_name,
+            "title": base_name if "สัญญา" in base_name else f"สัญญา{base_name}",
             "code": f"CNT-{today.year}-{abs(hash(filename)) % 900 + 100}",
             "category": category,
             "party": party,
