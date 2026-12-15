@@ -2,9 +2,13 @@ import io
 import json
 import os
 import re
+import smtplib
+import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 from datetime import date, timedelta
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +16,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -795,10 +800,171 @@ def serve_frontend():
 def health_check():
     api_key, model_name = get_gemini_config()
     active = bool(api_key and api_key != "your_gemini_api_key_here")
+    smtp_ready = bool(os.getenv("SMTP_USER", "").strip() and os.getenv("SMTP_PASS", "").strip())
+    resend_ready = bool(os.getenv("RESEND_API_KEY", "").strip())
     return {
         "status": "ok",
         "ai_mode": "gemini" if active else "rule_based_nlp",
         "model": model_name if active else None,
+        "email_mode": "smtp" if smtp_ready else ("resend" if resend_ready else "mock"),
+    }
+
+
+class AlertContractItem(BaseModel):
+    code: str = ""
+    title: str = ""
+    party: str = ""
+    endDate: str = ""
+    days: int = 0
+    riskLevel: str = "low"
+
+
+class SendAlertEmailRequest(BaseModel):
+    to_email: str
+    user_name: str = "ผู้ใช้งาน"
+    rules: list[int] = Field(default_factory=lambda: [90, 60, 30])
+    contracts: list[AlertContractItem] = Field(default_factory=list)
+
+
+def build_alert_email_html(req: SendAlertEmailRequest) -> tuple[str, str]:
+    count = len(req.contracts)
+    subject = (
+        f"[SmartContract AI] แจ้งเตือนสัญญาใกล้ครบกำหนด {count} รายการ"
+        if count > 0
+        else "[SmartContract AI] ทดสอบระบบแจ้งเตือนอีเมลอัตโนมัติสำเร็จ"
+    )
+
+    if count > 0:
+        rows_html = ""
+        for c in req.contracts:
+            color = "#be123c" if c.days <= 30 else "#b45309"
+            rows_html += (
+                f"<tr>"
+                f"<td style='padding:10px;border-bottom:1px solid #e2e8f0;font-family:monospace;font-size:12px;'>{sanitize_text(c.code)}</td>"
+                f"<td style='padding:10px;border-bottom:1px solid #e2e8f0;font-size:13px;'><strong>{sanitize_text(c.title)}</strong><br/><span style='color:#64748b;font-size:12px;'>{sanitize_text(c.party)}</span></td>"
+                f"<td style='padding:10px;border-bottom:1px solid #e2e8f0;font-size:12px;color:{color};font-weight:bold;white-space:nowrap;'>อีก {c.days} วัน ({sanitize_text(c.endDate)})</td>"
+                f"</tr>"
+            )
+        body_block = f"""
+        <p style="font-size:14px;color:#334155;">พบสัญญาที่ใกล้ครบกำหนดตามเงื่อนไขการแจ้งเตือนล่วงหน้า ({', '.join(str(r) for r in req.rules)} วัน) จำนวน <strong>{count} รายการ</strong>:</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+          <thead>
+            <tr style="background:#f8fafc;text-align:left;font-size:12px;color:#475569;">
+              <th style="padding:10px;border-bottom:2px solid #cbd5e1;">รหัสสัญญา</th>
+              <th style="padding:10px;border-bottom:2px solid #cbd5e1;">ชื่อสัญญา / คู่สัญญา</th>
+              <th style="padding:10px;border-bottom:2px solid #cbd5e1;">กำหนดครบอายุ</th>
+            </tr>
+          </thead>
+          <tbody>{rows_html}</tbody>
+        </table>
+        """
+    else:
+        body_block = f"""
+        <p style="font-size:14px;color:#334155;">ระบบแจ้งเตือนอีเมลอัตโนมัติของ <strong>SmartContract AI</strong> เชื่อมต่อกับอีเมล <strong>{sanitize_text(req.to_email)}</strong> เรียบร้อยแล้ว ขณะนี้ยังไม่มีสัญญาที่ใกล้ครบกำหนดภายใน {', '.join(str(r) for r in req.rules) or '90'} วัน</p>
+        """
+
+    html = f"""<!DOCTYPE html>
+<html lang="th"><body style="margin:0;padding:24px;background:#f4f6f9;font-family:'Sarabun',Arial,sans-serif;">
+  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
+    <div style="background:#0c2340;color:#ffffff;padding:20px 24px;border-bottom:4px solid #f59e0b;">
+      <div style="font-size:18px;font-weight:800;">SmartContract AI</div>
+      <div style="font-size:12px;color:#fcd34d;margin-top:2px;">ระบบแจ้งเตือนวันสำคัญและกำหนดต่ออายุสัญญาอัตโนมัติ</div>
+    </div>
+    <div style="padding:24px;">
+      <p style="font-size:14px;color:#0c2340;margin-top:0;">เรียนคุณ <strong>{sanitize_text(req.user_name)}</strong>,</p>
+      {body_block}
+      <div style="margin-top:20px;">
+        <a href="https://smartcontract-ai-54jz.onrender.com" style="display:inline-block;background:#0c2340;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:8px;font-size:13px;font-weight:bold;">เปิดดูใน SmartContract AI &rarr;</a>
+      </div>
+    </div>
+    <div style="background:#f8fafc;padding:14px 24px;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;">
+      อีเมลนี้ส่งโดยอัตโนมัติจากระบบ SmartContract AI ไปยังอีเมลผู้ใช้งาน ({sanitize_text(req.to_email)})
+    </div>
+  </div>
+</body></html>"""
+    return subject, html
+
+
+@app.post("/api/send-alert-email")
+def send_alert_email(req: SendAlertEmailRequest):
+    load_dotenv(BASE_DIR / ".env", override=True)
+    to_email = req.to_email.strip()
+    if not to_email or "@" not in to_email:
+        raise HTTPException(status_code=400, detail="ไม่พบอีเมลผู้ใช้งานที่ถูกต้อง กรุณาเข้าสู่ระบบก่อน")
+
+    subject, html_body = build_alert_email_html(req)
+
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_pass = os.getenv("SMTP_PASS", "").strip()
+    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip() or "smtp.gmail.com"
+    smtp_port = int(os.getenv("SMTP_PORT", "587").strip() or "587")
+    resend_key = os.getenv("RESEND_API_KEY", "").strip()
+    mail_from = os.getenv("MAIL_FROM", smtp_user or "SmartContract AI <onboarding@resend.dev>").strip()
+
+    # 1. Send via SMTP (e.g. Gmail App Password)
+    if smtp_user and smtp_pass:
+        try:
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = subject
+            msg["From"] = f"SmartContract AI <{smtp_user}>"
+            msg["To"] = to_email
+            msg.attach(MIMEText(html_body, "html", "utf-8"))
+
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+                server.login(smtp_user, smtp_pass)
+                server.sendmail(smtp_user, [to_email], msg.as_string())
+
+            return {
+                "status": "sent",
+                "mode": "smtp",
+                "to_email": to_email,
+                "subject": subject,
+                "contracts_count": len(req.contracts),
+            }
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"ส่งอีเมลผ่าน SMTP ไม่สำเร็จ: {type(exc).__name__}: {exc}")
+
+    # 2. Send via Resend HTTP API
+    if resend_key:
+        try:
+            payload = json.dumps({
+                "from": mail_from,
+                "to": [to_email],
+                "subject": subject,
+                "html": html_body,
+            }).encode("utf-8")
+            http_req = urllib.request.Request(
+                "https://api.resend.com/emails",
+                data=payload,
+                headers={
+                    "Authorization": f"Bearer {resend_key}",
+                    "Content-Type": "application/json",
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(http_req, timeout=15) as resp:
+                resp.read()
+            return {
+                "status": "sent",
+                "mode": "resend",
+                "to_email": to_email,
+                "subject": subject,
+                "contracts_count": len(req.contracts),
+            }
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"ส่งอีเมลผ่าน Resend ไม่สำเร็จ: {type(exc).__name__}: {exc}")
+
+    # 3. Mock fallback if SMTP/Resend env vars are not configured yet
+    return {
+        "status": "simulated",
+        "mode": "mock",
+        "to_email": to_email,
+        "subject": subject,
+        "contracts_count": len(req.contracts),
+        "message": "จำลองการส่งอีเมลสำเร็จ (หากต้องการส่งเข้ากล่องจดหมายจริง ให้ตั้งค่า SMTP_USER และ SMTP_PASS ใน Render Environment)",
     }
 
 

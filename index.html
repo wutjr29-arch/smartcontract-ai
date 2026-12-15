@@ -232,7 +232,7 @@
               <i data-lucide="bell-ring" class="w-5 h-5"></i>
             </div>
             <h3 class="text-base font-extrabold text-[#0c2340]">3. ระบบแจ้งเตือนวันสำคัญอัตโนมัติ</h3>
-            <p class="text-xs text-slate-600 mt-2 leading-relaxed">แจ้งเตือนล่วงหน้า 30/60/90 วันก่อนครบกำหนดสัญญาหรือรอบแจ้งยกเลิก ผ่าน Email, LINE และปฏิทินหน่วยงาน</p>
+            <p class="text-xs text-slate-600 mt-2 leading-relaxed">แจ้งเตือนล่วงหน้า 30/60/90 วันก่อนครบกำหนดสัญญาหรือรอบแจ้งยกเลิก ผ่านอีเมลผู้ใช้งาน (Email User)</p>
             <div class="mt-4 text-xs font-bold text-[#0c2340] group-hover:text-amber-700 inline-flex items-center gap-1">เข้าใช้งานระบบ <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></div>
           </div>
 
@@ -732,11 +732,15 @@
                   </div>
                   <div class="space-y-2.5 pt-2 border-t border-slate-100">
                     <div class="text-xs font-bold text-slate-700">ช่องทางการรับแจ้งเตือน</div>
-                    <label class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 cursor-pointer"><span class="text-xs font-semibold text-slate-700">อีเมลผู้รับผิดชอบ (Email)</span><input type="checkbox" id="chan-email" checked class="rounded text-[#0c2340]" onchange="saveAlertSettings()" /></label>
-                    <label class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 cursor-pointer"><span class="text-xs font-semibold text-slate-700">LINE Notify ทีมกฎหมาย</span><input type="checkbox" id="chan-line" checked class="rounded text-[#0c2340]" onchange="saveAlertSettings()" /></label>
-                    <label class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 cursor-pointer"><span class="text-xs font-semibold text-slate-700">ปฏิทินองค์กร (Calendar Sync)</span><input type="checkbox" id="chan-cal" class="rounded text-[#0c2340]" onchange="saveAlertSettings()" /></label>
+                    <label class="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-[#0c2340]">อีเมลผู้ใช้งาน (Email User)</div>
+                        <div id="alert-user-email-display" class="text-[11px] font-mono text-emerald-700 font-semibold truncate mt-0.5">ยังไม่ได้เข้าสู่ระบบ</div>
+                      </div>
+                      <input type="checkbox" id="chan-email" checked class="rounded text-[#0c2340] shrink-0" onchange="saveAlertSettings()" />
+                    </label>
                   </div>
-                  <button type="button" onclick="sendTestNotification()" class="w-full py-2.5 rounded-lg bg-[#0c2340] hover:bg-[#13325b] text-white text-xs font-bold transition-colors">ส่งการแจ้งเตือนทดสอบทันที</button>
+                  <button type="button" id="btn-send-test-email" onclick="sendTestNotification()" class="w-full py-2.5 rounded-lg bg-[#0c2340] hover:bg-[#13325b] text-white text-xs font-bold transition-colors">ส่งการแจ้งเตือนทดสอบไปยังอีเมลทันที</button>
                 </div>
               </div>
             </div>
@@ -1564,6 +1568,19 @@
           </div>
         </div>
       `).join('') : '<div class="text-xs text-slate-400 text-center py-10">ไม่มีรายการแจ้งเตือนในหมวดนี้</div>';
+      updateAlertUserEmailUI();
+    }
+
+    function updateAlertUserEmailUI() {
+      const el = document.getElementById('alert-user-email-display');
+      if (!el) return;
+      if (currentUser && currentUser.email) {
+        el.textContent = currentUser.email;
+        el.className = 'text-[11px] font-mono text-emerald-700 font-semibold truncate mt-0.5';
+      } else {
+        el.textContent = 'ยังไม่ได้เข้าสู่ระบบ (กรุณาเข้าสู่ระบบก่อน)';
+        el.className = 'text-[11px] text-amber-700 font-semibold truncate mt-0.5';
+      }
     }
 
     async function toggleAcknowledgeAlert(id) {
@@ -1580,12 +1597,63 @@
 
     function saveAlertSettings() { showToast('บันทึกการตั้งค่าแจ้งเตือนอัตโนมัติแล้ว', 'info'); }
 
-    function sendTestNotification() {
-      const channels = [];
-      if (document.getElementById('chan-email').checked) channels.push('Email');
-      if (document.getElementById('chan-line').checked) channels.push('LINE Notify');
-      if (document.getElementById('chan-cal').checked) channels.push('Calendar');
-      showToast(`ส่งการแจ้งเตือนทดสอบไปยัง ${channels.join(', ') || 'ระบบภายใน'} สำเร็จ`);
+    async function sendTestNotification() {
+      if (!document.getElementById('chan-email').checked) {
+        showToast('กรุณาเปิดสวิตช์ "อีเมลผู้ใช้งาน (Email User)" ก่อนส่งแจ้งเตือน', 'info');
+        return;
+      }
+      if (!currentUser || !currentUser.email) {
+        showToast('กรุณาเข้าสู่ระบบก่อนเพื่อส่งแจ้งเตือนไปยังอีเมลของคุณ', 'info');
+        openAuthModal();
+        return;
+      }
+
+      const rules = [];
+      if (document.getElementById('rule-90').checked) rules.push(90);
+      if (document.getElementById('rule-60').checked) rules.push(60);
+      if (document.getElementById('rule-30').checked) rules.push(30);
+      const maxDays = rules.length ? Math.max(...rules) : 90;
+
+      const upcomingContracts = contracts
+        .filter(c => !acknowledgedAlerts.has(c.id))
+        .map(c => ({ code: c.code, title: c.title, party: c.party, endDate: c.endDate, days: daysUntil(c.endDate), riskLevel: c.riskLevel }))
+        .filter(c => c.days <= maxDays)
+        .sort((a, b) => a.days - b.days);
+
+      const btn = document.getElementById('btn-send-test-email');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'กำลังส่งอีเมลแจ้งเตือน...';
+      }
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/send-alert-email`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to_email: currentUser.email,
+            user_name: (currentUser.user_metadata && currentUser.user_metadata.full_name) || currentUser.email,
+            rules: rules.length ? rules : [90, 60, 30],
+            contracts: upcomingContracts
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `HTTP ${res.status}`);
+        }
+        if (data.mode === 'smtp' || data.mode === 'resend') {
+          showToast(`ส่งอีเมลแจ้งเตือนจริงไปยัง ${data.to_email} สำเร็จ!`);
+        } else {
+          showToast(`ส่งทดสอบถึง ${data.to_email} (โหมดจำลอง — ตั้งค่า SMTP_USER / SMTP_PASS ใน Render เพื่อส่งเข้ากล่องจดหมายจริง)`, 'info');
+        }
+      } catch (err) {
+        showToast('ส่งอีเมลไม่สำเร็จ: ' + err.message, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'ส่งการแจ้งเตือนทดสอบไปยังอีเมลทันที';
+        }
+      }
     }
 
     function renderRepository() {
@@ -1854,6 +1922,7 @@
       document.getElementById('user-display-name').textContent = name;
       document.getElementById('user-display-email').textContent = email;
       document.getElementById('user-avatar').textContent = name.charAt(0).toUpperCase();
+      updateAlertUserEmailUI();
       if (supabaseClient && user.id) {
         loadContractsFromSupabase();
       }
@@ -2041,6 +2110,7 @@
       acknowledgedAlerts = new Set();
       selectedRiskContractId = null;
       updateGlobalBadges();
+      updateAlertUserEmailUI();
       exitToLanding();
       showToast('ออกจากระบบเรียบร้อยแล้ว', 'info');
     }
