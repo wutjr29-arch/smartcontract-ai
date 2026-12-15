@@ -153,57 +153,113 @@ def _add_months(d: date, months: int) -> date:
     return d + timedelta(days=30 * months)
 
 
+ENG_MONTHS = {
+    "january": 1, "jan": 1,
+    "february": 2, "feb": 2,
+    "march": 3, "mar": 3,
+    "april": 4, "apr": 4,
+    "may": 5,
+    "june": 6, "jun": 6,
+    "july": 7, "jul": 7,
+    "august": 8, "aug": 8,
+    "september": 9, "sep": 9, "sept": 9,
+    "october": 10, "oct": 10,
+    "november": 11, "nov": 11,
+    "december": 12, "dec": 12,
+}
+
+
 def extract_dates_from_text(text: str) -> tuple[str, str, int | None]:
     """Extract (start_date_iso, end_date_iso, duration_months) from Thai/English contract text."""
     norm = normalize_thai_digits(text)
     month_pattern = "|".join(re.escape(m) for m in sorted(THAI_MONTHS.keys(), key=len, reverse=True))
-    thai_date_re = re.compile(rf"(\d{{1,2}})\s*({month_pattern})\s*(?:พ\.?\s*ศ\.?\s*)?(\d{{4}})")
-    iso_date_re = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})")
-    slash_date_re = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
+    eng_month_pattern = "|".join(sorted(ENG_MONTHS.keys(), key=len, reverse=True))
 
-    found_dates: list[tuple[int, date]] = []
+    # Match Thai dates including "วันที่ 1 เดือน มกราคม พ.ศ. 2570", "15 ธ.ค. 2569", "1 มกราคม ปี 2570"
+    thai_date_re = re.compile(
+        rf"(\d{{1,2}})\s*(?:เดือน\s*)?({month_pattern})\s*(?:(?:ปี\s*)?(?:พ\.?\s*ศ\.?|ค\.?\s*ศ\.?)\s*)?(\d{{4}})"
+    )
+    eng_date_re = re.compile(rf"\b(\d{{1,2}})\s+({eng_month_pattern})\.?,?\s+(\d{{4}})\b", re.IGNORECASE)
+    iso_date_re = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
+    dmy_date_re = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b")
+
+    # Store (start_pos, end_pos, date_obj)
+    found_dates: list[tuple[int, int, date]] = []
+    seen_spans: list[tuple[int, int]] = []
+
+    def _add_match(s: int, e: int, d: date | None):
+        if not d:
+            return
+        for ps, pe in seen_spans:
+            if not (e <= ps or s >= pe):
+                return
+        seen_spans.append((s, e))
+        found_dates.append((s, e, d))
+
     for m in thai_date_re.finditer(norm):
-        d = _safe_date(int(m.group(3)), THAI_MONTHS[m.group(2)], int(m.group(1)))
-        if d:
-            found_dates.append((m.start(), d))
+        _add_match(m.start(), m.end(), _safe_date(int(m.group(3)), THAI_MONTHS[m.group(2)], int(m.group(1))))
+    for m in eng_date_re.finditer(norm):
+        _add_match(m.start(), m.end(), _safe_date(int(m.group(3)), ENG_MONTHS[m.group(2).lower()], int(m.group(1))))
     for m in iso_date_re.finditer(norm):
-        d = _safe_date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-        if d:
-            found_dates.append((m.start(), d))
-    for m in slash_date_re.finditer(norm):
-        d = _safe_date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-        if d:
-            found_dates.append((m.start(), d))
+        _add_match(m.start(), m.end(), _safe_date(int(m.group(1)), int(m.group(2)), int(m.group(3))))
+    for m in dmy_date_re.finditer(norm):
+        _add_match(m.start(), m.end(), _safe_date(int(m.group(3)), int(m.group(2)), int(m.group(1))))
 
     found_dates.sort(key=lambda x: x[0])
 
-    # Detect explicit duration (e.g. "ระยะเวลา 1 ปี", "มีกำหนด 2 ปี", "6 เดือน")
+    # Detect explicit duration (e.g. "ระยะเวลาการเช่า 1 (หนึ่ง) ปี", "มีกำหนด 2 ปี 6 เดือน", "เป็นเวลา 6 เดือน")
     duration_months: int | None = None
-    dur_year = re.search(r"(?:ระยะเวลา|มีกำหนด|กำหนดเวลา|อายุสัญญา|เช่า(?:เป็นเวลา|มีกำหนด)?)\s*(?:ทั้งสิ้น|รวม)?\s*(\d+)\s*ปี", norm)
-    dur_month = re.search(r"(?:ระยะเวลา|มีกำหนด|กำหนดเวลา|อายุสัญญา|เช่า(?:เป็นเวลา|มีกำหนด)?)\s*(?:ทั้งสิ้น|รวม)?\s*(\d+)\s*เดือน", norm)
-    if dur_year:
+    dur_prefix = r"(?:ระยะเวลา(?:การเช่า|สัญญา|จ้าง|บริการ)?|มีกำหนด(?:เวลา)?|กำหนดเวลา|อายุสัญญา|เป็นเวลา|เช่า(?:เป็นเวลา|มีกำหนด)?)"
+    dur_ym = re.search(rf"{dur_prefix}[^\d\n]{{0,25}}(\d+)\s*(?:\([^)]{{1,30}}\)\s*)?ปี\s*(\d+)\s*(?:\([^)]{{1,30}}\)\s*)?เดือน", norm)
+    dur_year = re.search(rf"{dur_prefix}[^\d\n]{{0,25}}(\d+)\s*(?:\([^)]{{1,30}}\)\s*)?ปี", norm)
+    dur_month = re.search(rf"{dur_prefix}[^\d\n]{{0,25}}(\d+)\s*(?:\([^)]{{1,30}}\)\s*)?เดือน", norm)
+    if dur_ym:
+        duration_months = int(dur_ym.group(1)) * 12 + int(dur_ym.group(2))
+    elif dur_year:
         duration_months = int(dur_year.group(1)) * 12
     elif dur_month:
         duration_months = int(dur_month.group(1))
 
-    # Look for explicit range: "ตั้งแต่วันที่ ... ถึงวันที่ ..."
     start_dt: date | None = None
     end_dt: date | None = None
 
-    range_keywords = ("ตั้งแต่วันที่", "มีผลตั้งแต่", "เริ่มตั้งแต่", "เริ่มวันที่")
-    end_keywords = ("ถึงวันที่", "สิ้นสุดวันที่", "หมดอายุวันที่", "จนถึงวันที่", "ครบกำหนดวันที่")
+    # 1. Highest priority: explicit date range pair "<date1> ... (ถึง|จนถึง|สิ้นสุด|-|–|to) ... <date2>"
+    range_connectors = ("ถึง", "จนถึง", "สิ้นสุด", "หมดอายุ", "ครบกำหนด", "-", "–", "—", " to ")
+    for i in range(len(found_dates) - 1):
+        s1, e1, d1 = found_dates[i]
+        s2, e2, d2 = found_dates[i + 1]
+        between = norm[e1:s2]
+        if len(between) <= 50 and d2 > d1 and any(conn in between.lower() for conn in range_connectors):
+            start_dt = d1
+            end_dt = d2
+            break
 
-    for pos, d in found_dates:
-        ctx_before = norm[max(0, pos - 35):pos]
-        if start_dt is None and any(k in ctx_before for k in range_keywords):
-            start_dt = d
-        elif end_dt is None and any(k in ctx_before for k in end_keywords):
-            end_dt = d
+    # 2. Explicit start / end keywords before individual dates
+    start_keywords = (
+        "ตั้งแต่วันที่", "มีผลตั้งแต่", "มีผลบังคับใช้", "เริ่มตั้งแต่",
+        "เริ่มวันที่", "เริ่มเช่า", "นับแต่วันที่", "นับตั้งแต่", "วันเริ่มต้น", "เริ่มต้นวันที่",
+    )
+    end_keywords = (
+        "ถึงวันที่", "จนถึงวันที่", "สิ้นสุดวันที่", "สิ้นสุดในวันที่",
+        "หมดอายุวันที่", "หมดสัญญาวันที่", "ครบกำหนดวันที่", "ครบกำหนดในวันที่",
+        "วันสิ้นสุด", "วันหมดอายุ", "สิ้นสุดลงในวันที่",
+    )
 
+    if start_dt is None or end_dt is None:
+        for s_pos, _e_pos, d in found_dates:
+            ctx_before = norm[max(0, s_pos - 40):s_pos]
+            if start_dt is None and any(k in ctx_before for k in start_keywords):
+                start_dt = d
+            elif end_dt is None and any(k in ctx_before for k in end_keywords):
+                if start_dt is None or d > start_dt:
+                    end_dt = d
+
+    # 3. Fallback if still missing
     if start_dt is None and found_dates:
-        start_dt = found_dates[0][1]
+        # If there are >= 3 dates and first looks like header signing date, still check if 2nd & 3rd form a pair
+        start_dt = found_dates[0][2]
     if end_dt is None and len(found_dates) >= 2:
-        for _, d in found_dates[1:]:
+        for _, _, d in found_dates:
             if start_dt and d > start_dt:
                 end_dt = d
                 break
